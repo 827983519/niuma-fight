@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import "Feed.h"
+#import "Partners.h"
 
 static id visibleWindows(void) {
     NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly |
@@ -16,30 +17,48 @@ static id visibleWindows(void) {
     return @(count);
 }
 
-@interface NightLine : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler>
+@interface Niuma : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler>
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *web;
 @property (strong) Feed *feed;
+@property (strong) Partners *partners;
 @property (strong) NSTimer *timer;
 @property (strong) NSSet *ids;
 @property BOOL busy, compact;
+@property (strong) NSStatusItem *tray;
+@property (strong) NSDate *lastPoll;
+@property (copy) NSDictionary *lastFrame;
 @property NSRect normalFrame;
 @end
 
-@implementation NightLine
+@implementation Niuma
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
-    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
     NSMenu *main = [NSMenu new];
     NSMenu *app = [NSMenu new];
     [[main addItemWithTitle:@"" action:nil keyEquivalent:@""] setSubmenu:app];
-    [app addItemWithTitle:@"关于夜班环线" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [app addItemWithTitle:@"关于牛马开饭" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [app addItem:[NSMenuItem separatorItem]];
     [app addItemWithTitle:@"切换悬浮窗" action:@selector(toggleSize:) keyEquivalent:@"p"].target = self;
-    [app addItemWithTitle:@"隐藏夜班环线" action:@selector(hide:) keyEquivalent:@"h"];
+    [app addItemWithTitle:@"隐藏牛马开饭" action:@selector(hide:) keyEquivalent:@"h"];
     [app addItemWithTitle:@"最小化" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [app addItemWithTitle:@"关闭" action:@selector(performClose:) keyEquivalent:@"w"];
-    [app addItemWithTitle:@"退出夜班环线" action:@selector(terminate:) keyEquivalent:@"q"];
+    [app addItemWithTitle:@"退出牛马开饭" action:@selector(terminate:) keyEquivalent:@"q"];
     NSApp.mainMenu = main;
+    NSMenu *edit = [NSMenu new];
+    [[main addItemWithTitle:@"编辑" action:nil keyEquivalent:@""] setSubmenu:edit];
+    [edit addItemWithTitle:@"撤销" action:@selector(undo:) keyEquivalent:@"z"];
+    [edit addItemWithTitle:@"剪切" action:@selector(cut:) keyEquivalent:@"x"];
+    [edit addItemWithTitle:@"复制" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"粘贴" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"全选" action:@selector(selectAll:) keyEquivalent:@"a"];
+    _tray = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+    _tray.button.title = @" 开饭";
+    _tray.button.image = [NSImage imageWithSystemSymbolName:@"fork.knife" accessibilityDescription:@"牛马开饭"];
+    _tray.button.target = self;
+    _tray.button.action = @selector(restore:);
+    _tray.button.toolTip = @"打开牛马开饭";
+    _partners = [[Partners alloc] initWithRoot:NSHomeDirectory()];
     _feed = [[Feed alloc] initWithHome:[NSHomeDirectory() stringByAppendingPathComponent:@".codex"]];
     NSRect visible = NSScreen.mainScreen.visibleFrame;
     NSRect frame = NSMakeRect(0,0, MIN(1072, visible.size.width-56), MIN(802, visible.size.height-68));
@@ -48,10 +67,10 @@ static id visibleWindows(void) {
                 backing:NSBackingStoreBuffered defer:NO];
     _window.releasedWhenClosed = NO;
     _window.delegate = self;
-    _window.title = @"夜班环线";
+    _window.title = @"牛马开饭";
     _window.titlebarAppearsTransparent = YES;
-    _window.backgroundColor = [NSColor colorWithSRGBRed:0.051 green:0.075 blue:0.14 alpha:1];
-    _window.minSize = NSMakeSize(395, 475);
+    _window.backgroundColor = [NSColor colorWithSRGBRed:0.98 green:0.976 blue:0.91 alpha:1];
+    _window.minSize = NSMakeSize(390, 468);
     [_window center];
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     [config.userContentController addScriptMessageHandler:self name:@"line"];
@@ -73,7 +92,7 @@ static id visibleWindows(void) {
     if (_compact) {
         _normalFrame = _window.frame;
         NSRect v = _window.screen.visibleFrame;
-        CGFloat h = MIN(602, v.size.height-40);
+        CGFloat h = MIN(488, v.size.height-40);
         target = NSMakeRect(NSMaxX(v)-450, NSMaxY(v)-h-16, 432, h);
     }
     _window.level = _compact ? NSFloatingWindowLevel : NSNormalWindowLevel;
@@ -82,21 +101,70 @@ static id visibleWindows(void) {
     [_web evaluateJavaScript:(_compact ? @"window.setCompact(true)" : @"window.setCompact(false)") completionHandler:nil];
 }
 
+- (void)restore:(id)sender {
+    if (_window.miniaturized) [_window deminiaturize:nil];
+    [_window makeKeyAndOrderFront:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    [self poll];
+}
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
+    [self restore:nil]; return YES;
+}
+- (BOOL)windowShouldClose:(NSWindow *)sender {
+    [sender orderOut:nil]; return NO;
+}
+- (void)windowDidChangeOcclusionState:(NSNotification *)notification {
+    BOOL visible = (_window.occlusionState & NSWindowOcclusionStateVisible) != 0;
+    [_web evaluateJavaScript:visible ? @"window.setSleeping?.(false)" : @"window.setSleeping?.(true)" completionHandler:nil];
+    if (visible) _lastPoll = nil;
+}
+- (void)updateTray:(NSDictionary *)snapshot {
+    int count=0,children=0,wait=0;
+    for (NSDictionary *item in snapshot[@"turns"]) {
+        if ([item[@"state"] isEqual:@"waiting"]) wait++;
+        if ([item[@"state"] isEqual:@"running"]) {
+            if ([item[@"child"] boolValue]) children++;
+            else count++;
+        }
+    }
+    NSString *summary = [NSString stringWithFormat:@" %d  ·  %d 子",count,children];
+    if (wait) summary = [summary stringByAppendingFormat:@"  !%d",wait];
+    if (![snapshot[@"ok"] boolValue]) summary = @" —";
+    _tray.button.title = summary;
+    _tray.button.toolTip = [NSString stringWithFormat:@"牛马开饭 · %d 个主任务，%d 个子助手，%d 个等确认。点击打开",count,children,wait];
+}
 - (void)poll {
     if (_busy) return;
+    if (!(_window.occlusionState & NSWindowOcclusionStateVisible) && _lastPoll && _lastPoll.timeIntervalSinceNow > -6) return;
+    _lastPoll = [NSDate date];
     _busy = YES;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         @autoreleasepool {
             NSMutableDictionary *snapshot = [[self.feed snapshot] mutableCopy];
+            NSDictionary *extra = [self.partners snapshotAt:[snapshot[@"now"] longLongValue] day:[snapshot[@"day"] longLongValue]];
+            BOOL codex = [snapshot[@"ok"] boolValue];
             snapshot[@"windows"] = visibleWindows();
+            snapshot[@"available"] = [extra[@"available"] arrayByAddingObjectsFromArray:codex?@[@"Codex"]:@[]];
+            snapshot[@"ok"] = @(codex || [extra[@"turns"] count]>0);
+            snapshot[@"missing"] = @([snapshot[@"missing"] intValue]+[extra[@"missing"] intValue]);
+            snapshot[@"turns"] = [[(codex?snapshot[@"turns"]:@[]) arrayByAddingObjectsFromArray:extra[@"turns"]]
+               sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) { return [b[@"start"] compare:a[@"start"]]; }];
             NSMutableSet *ids = [NSMutableSet set];
-            for (NSDictionary *turn in snapshot[@"turns"]) [ids addObject:turn[@"thread"]];
+            for (NSDictionary *turn in snapshot[@"turns"]) if(!turn[@"source"]) [ids addObject:turn[@"thread"]];
             dispatch_async(dispatch_get_main_queue(), ^{
                 self.ids = ids;
+                NSMutableDictionary *stable = [snapshot mutableCopy];
+                stable[@"now"] = @([snapshot[@"now"] longLongValue]/60);
+                if ([stable isEqual:self.lastFrame]) { self.busy=NO; return; }
+                [self updateTray:snapshot];
                 [self.web callAsyncJavaScript:@"window.receive(data)" arguments:@{@"data":snapshot}
                       inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result,NSError *error) {
                     self.busy = NO;
-                    if (error) NSLog(@"页面同步失败 %ld", (long)error.code);
+                    if (error) NSLog(@"页面同步失败 %@",error.localizedDescription);
+                    else self.lastFrame = stable;
+#ifdef LOCAL_CHECK
+                    [self runChecks];
+#endif
                 }];
             });
         }
@@ -104,10 +172,11 @@ static id visibleWindows(void) {
 }
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)nav {
     [_timer invalidate];
+    _lastFrame = nil;
     NSString *save = [NSUserDefaults.standardUserDefaults stringForKey:@"cityGame"] ?: @"";
     [webView callAsyncJavaScript:@"window.startNative(save,compact)" arguments:@{@"save":save,@"compact":@(_compact)}
         inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result,NSError *error) {
-        if (error) NSLog(@"页面启动失败 %ld", (long)error.code);
+        if (error) NSLog(@"页面启动失败 %@",error);
         [self poll];
         self.timer = [NSTimer scheduledTimerWithTimeInterval:1.8 repeats:YES block:^(NSTimer *t) { [self poll]; }];
         self.timer.tolerance = 0.2;
@@ -130,7 +199,17 @@ static id visibleWindows(void) {
     if (![cmd isKindOfClass:NSString.class]) return;
     if ([cmd isEqual:@"size"]) { [self toggleSize:nil]; return; }
     if (![value isKindOfClass:NSString.class]) return;
-    if ([cmd isEqual:@"save"] && value.length < 1024*1024) {
+    if ([cmd isEqual:@"hookConfig"]) {
+        NSString *cfg=HookConfiguration(value,NSBundle.mainBundle.executablePath);
+        if (cfg) {
+            [NSPasteboard.generalPasteboard clearContents];
+            [NSPasteboard.generalPasteboard setString:cfg forType:NSPasteboardTypeString];
+            [_web evaluateJavaScript:@"window.copiedConfig()" completionHandler:nil];
+        }
+    } else if ([cmd isEqual:@"save"] && value.length < 1024*1024) {
+#ifdef LOCAL_CHECK
+        return;
+#endif
         [NSUserDefaults.standardUserDefaults setObject:value forKey:@"cityGame"];
     } else if ([cmd isEqual:@"open"] && [_ids containsObject:value] && [[NSUUID alloc] initWithUUIDString:value]) {
         NSURL *url = [NSURL URLWithString:[@"codex://threads/" stringByAppendingString:value]];
@@ -138,13 +217,16 @@ static id visibleWindows(void) {
             [_web evaluateJavaScript:@"window.openFailed()" completionHandler:nil];
     }
 }
-- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender { return YES; }
+#ifdef LOCAL_CHECK
+#include "../Tests/window-check.inc"
+#endif
 @end
 
-int main(void) {
+int main(int argc,char **argv) {
     @autoreleasepool {
+        if(argc==4&&!strcmp(argv[1],"--relay"))return relayEvent(NSHomeDirectory(),@(argv[2]),@(argv[3]));
         NSApplication *app = NSApplication.sharedApplication;
-        NightLine *delegate = [NightLine new];
+        Niuma *delegate = [Niuma new];
         app.delegate = delegate;
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
         [app run];

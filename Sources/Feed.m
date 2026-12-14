@@ -110,7 +110,7 @@ static void consumeItem(NSMutableDictionary *t, NSDictionary *item, long long at
 @property (strong) NSMutableDictionary *data;
 @property (copy) NSString *path;
 @property unsigned long long offset, start;
-@property BOOL exact, skip, waiting;
+@property BOOL exact, waiting;
 @property (strong) NSMutableSet *pending;
 @property (strong) NSNumber *previousTotal;
 - (void)readUntil:(unsigned long long)end;
@@ -241,7 +241,7 @@ static void consumeItem(NSMutableDictionary *t, NSDictionary *item, long long at
     NSString *history = [_home stringByAppendingPathComponent:@"thread_history_1.sqlite"];
     BOOL ok = query(state, @"SELECT id,rollout_path,cwd,agent_nickname,agent_role,source FROM threads WHERE archived=0",
         ^(sqlite3_stmt *s) {
-            NSString *path = column(s,1);
+            NSString *path = [column(s,1) stringByStandardizingPath];
             if (![path hasPrefix:root] || ![path hasSuffix:@".jsonl"]) return;
             NSString *source = column(s,5);
             meta[column(s,0)] = @{@"path":path, @"project":cut(column(s,2).lastPathComponent ?: @"", 40),
@@ -282,6 +282,7 @@ static void consumeItem(NSMutableDictionary *t, NSDictionary *item, long long at
         }
         [reader readUntil:(end ? MIN(end,size) : size)];
         NSMutableDictionary *r = [reader.data mutableCopy];
+        r[@"events"] = [reader.data[@"events"] copy];
         BOOL child = parents[tid] || [m[@"child"] boolValue] || (rt.length && ![rt isEqual:turn]);
         NSString *mode = @"unknown";
         if ([status isEqual:@"inProgress"]) {

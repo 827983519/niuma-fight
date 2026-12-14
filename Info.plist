@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>local.tokentown.nightline</string>
-<key>CFBundleName</key><string>夜班环线</string>
-<key>CFBundleDisplayName</key><string>夜班环线</string>
-<key>CFBundleExecutable</key><string>NightLine</string>
+<key>CFBundleIdentifier</key><string>local.niuma.shangchuan</string>
+<key>CFBundleName</key><string>牛马开饭</string>
+<key>CFBundleDisplayName</key><string>牛马开饭</string>
+<key>CFBundleExecutable</key><string>Niuma</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
 <key>CFBundleVersion</key><string>2</string>
-<key>CFBundleIconFile</key><string>NightLine</string>
+<key>CFBundleIconFile</key><string>Niuma</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>

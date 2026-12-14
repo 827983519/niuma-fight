@@ -1,11 +1,19 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-app="../夜班环线.app/Contents"
+destination="${OUTPUT:-../牛马开饭.app}"
+# Sign a clean bundle before Finder / cloud storage annotates the destination.
+staging="$(mktemp -d)"
+bundle="$staging/牛马开饭.app"
+app="$bundle/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/Web"
-clang -fobjc-arc -O2 -Wall -mmacosx-version-min=13.0 -framework Cocoa -framework WebKit -lsqlite3 \
-  Sources/Feed.m Sources/Main.m -o "$app/MacOS/NightLine"
-cp Info.plist "$app"
-cp Web/* "$app/Resources/Web"
-if test -f NightLine.icns; then cp NightLine.icns "$app/Resources/"; fi
-codesign --force --sign - --timestamp=none "$app/.."
+clang ${CHECK_FLAG:-} -fobjc-arc -O2 -Wall -mmacosx-version-min=13.0 -framework Cocoa -framework WebKit -lsqlite3 \
+  Sources/Feed.m Sources/Partners.m Sources/Main.m -o "$app/MacOS/Niuma"
+cp -X Info.plist "$app/"
+cp -X Web/*.html Web/*.js Web/*.css Web/*.png "$app/Resources/Web/"
+cp -X Niuma.icns "$app/Resources/"
+codesign --force --sign - --timestamp=none "$bundle"
+codesign --verify --deep --strict "$bundle"
+ditto "$bundle" "$destination"
+codesign --verify --deep "$destination"
+printf 'Built %s\n' "$destination"
