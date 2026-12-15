@@ -16,6 +16,7 @@ const say=s=>{clearTimeout(timeout);$('toast').textContent=s;$('toast').hidden=f
 const sum=data=>data.reduce((s,t)=>s+(t.tokens??0),0);
 const tok=t=>t?.tokens==null?'未知':fmt(t.tokens);
 const active=()=>threads.filter(running);
+const shopPages=['ledger','pot','orders','order','shops','branch','market','hire'];
 const counts=()=>{
  const run=active(),children=run.filter(t=>t.child);
  return {main:run.length-children.length,kids:children.length,wait:threads.filter(pending).length};
@@ -28,14 +29,36 @@ function save(){
  }catch{hasSave=false;say('没有存储权限，本次进度仅保留在窗口中')}
 }
 function startNative(raw,mini){
- if(raw)try{
-  const data=JSON.parse(raw);
-  if(data.version!==1||!Array.isArray(data.crew)||!data.paid)throw Error();
-  g={...fresh(),...data};
-  g.crew=defaultCrew().map((v,i)=>faces[data.crew[i]?.face]?{...v,...data.crew[i]}:v);
-  if(!g.gear.includes(5))g.gear.push(5);
+ let migrated=!raw;
+ try{
+  const data=raw?JSON.parse(raw):null;
+  g=data?restoreGame(data):fresh();
+  migrated=!data?.lastService;
  }catch{hasSave=false;say('旧存档读取失败，已暂停写入以保护存档')}
- compact=mini;ready=true;layout();update();
+ compact=mini;ready=true;homeCamera();update();
+ if(migrated)save();
+ tick();
+}
+let serviceTimer;
+function countdown(){
+ const left=Math.max(0,Math.ceil((g.lastService+SERVICE_MS-Date.now())/1000));
+ for(const el of document.querySelectorAll('[data-seconds]'))el.textContent=left+'s';
+}
+function tick(){
+ clearTimeout(serviceTimer);
+ if(!ready||paused||document.hidden)return;
+ const result=service(g,Date.now(),panel.open&&page==='order'?arg:-1);
+ if(result){
+  save();update();
+  if(panel.open){
+   if(shopPages.includes(page))renderPanel(true);
+  }else if(g.auto){
+   if(!shop&&result.steps===1)deliver(result.destination);
+   if($('toast').hidden)say((result.steps>1?'离店期间 · ':'')+result.msg);
+  }
+ }
+ countdown();
+ serviceTimer=setTimeout(tick,1000);
 }
 window.startNative=startNative;
 window.setCompact=v=>{compact=v;homeCamera();update()};
@@ -43,6 +66,8 @@ window.copiedConfig=()=>{panel.close();say('配置已复制，请合并到对应
 window.openFailed=()=>say('无法打开会话，请切回 Codex 查看');
 window.receive=data=>{
  if(!ready)return;
+ // Finish the preceding interval before a new token batch can add special orders.
+ tick();
  const prev=threads;
  const diff=settle(g,data);
  if(diff.tokens)save();
@@ -52,11 +77,11 @@ window.receive=data=>{
   const done=threads.find(t=>t.state==='done'&&prev.some(s=>s.id===t.id&&running(s)));
   if(req)say('有任务等你确认，点左下角看详情');
   else if(done)say(player(done).name+' 收工了 · '+(done.project||model(done)));
-  else if(diff.pots&&!panel.open)say('新出 '+diff.pots+' 锅 · '+fmt(diff.pots*yieldPer(g))+' 份饭');
+  else if(diff.pots&&!panel.open)say('出锅 '+fmt(diff.pots*yieldPer(g))+' 份 · 新增 '+fmt(diff.pots)+' 单街区团餐');
  }
  loaded=loaded||data.ok;
  update();
- if(panel.open&&['tasks','detail','ledger','pot','orders','order','shops'].includes(page))renderPanel(true);
+ if(panel.open&&(shopPages.includes(page)||page==='tasks'||page==='detail'))renderPanel(true);
 };
 function primaryText(t){
  if(!feed.ok)return '实况未连接';
@@ -72,6 +97,10 @@ function update(){
  $('location').classList.toggle('back',shop);
  setHTML($('wallet'),art('coin',25)+dollars(g.cash)+'<i class="sep"></i>'+art('rice',26)+fmt(g.stock)+' <em>份</em>');
  $('wallet').title='资金、库存与账本';
+ setHTML($('service'),'<i class="dot"></i>'+(g.auto?'自动接单':'手动接单')+' <span data-seconds></span>'+(g.specials?'<b>团餐 '+fmt(g.specials)+'</b>':''));
+ $('service').classList.toggle('manual',!g.auto);
+ $('service').title='接单、暂停自动售卖和查看团餐';
+ countdown();
  const iconPath=compact?'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5':'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5';
  setHTML($('resize'),'<svg viewBox="0 0 24 24"><path d="'+iconPath+'"/></svg>');
  $('resize').title=bridge?(compact?'恢复大地图':'置顶悬浮窗 ⌘P'):'全屏切换';
@@ -95,6 +124,7 @@ function modal(label,html,keep){
  $('title').textContent=label;
  const top=panel.scrollTop,focus=panel.contains(document.activeElement)?document.activeElement.dataset.act:'';
  setHTML(content,html);
+ countdown();
  if(keep){
   panel.scrollTop=top;
   if(focus)Array.from(content.querySelectorAll('button')).find(b=>b.dataset.act===focus)?.focus({preventScroll:true});
@@ -111,17 +141,23 @@ function renderPanel(keep=false){
  const c=counts();
  switch(page){
  case 'orders':{
-   const list=[0,1,2].map(i=>{
+   const list=[...(g.specials?[SPECIAL]:[]),0,1,2].map(i=>{
     const t=ticket(g,i);
-    return row(art('rice',39),t.name+' · '+t.count+' 份','每份 '+dollars(t.unit)+' · 想加'+t.extra,button('order:'+i,g.stock>=t.count?'接单 +'+dollars(t.value):'缺 '+(t.count-g.stock)+' 份','primary small',g.stock<t.count))
+    const place=i===SPECIAL?districts[t.destination-3]:null;
+    return row(art(place?.icon||'rice',39),t.name+' · '+t.count+' 份',(place?place.name+'团餐 · ':'')+'每份 '+dollars(t.unit)+' · 想加'+t.extra,button('order:'+i,g.stock>=t.count?'接单 +'+dollars(t.value):'缺 '+(t.count-g.stock)+' 份','primary small',g.stock<t.count))
    }).join('');
-   m('上川店 · 接单',title('备好 '+fmt(g.stock)+' 份',cash)+list+'<p class="muted">每次出餐后补一张新单。照备注加小菜，每份多赚 5 元。库存不够时，等本机任务产出下一锅。</p><div class="split">'+button('market','学新菜','sub')+button('pot','查看卤锅','sub')+'</div>');break;
+   m('上川店 · 接单',row(art('shop',40),(g.auto?'自动接单中':'仅备餐')+' · <span data-seconds></span> 后出餐',
+    '每 45 秒做 2 份。'+(g.auto?'街坊买走 1 份。库存够时再送 1 单团餐。':'正在攒库存，开启后自动卖饭。'),
+    button('auto',g.auto?'暂停自动':'自动接单','sub small'))+
+    title('备好 '+fmt(g.stock)+' 份',cash)+list+
+    '<p class="muted">每 5 万 Token 带来 1 单特别团餐，现有 '+fmt(g.specials)+' 单待送。手动接单后会为你留餐，按备注加小菜每份多赚 5 元。离店最多补算 30 分钟。</p><div class="split">'+button('market','学新菜','sub')+button('pot','查看卤锅','sub')+'</div>');break;
  }
  case 'order':{
    const t=ticket(g,arg),enough=g.stock>=t.count;
    const extra=t.extra===orderExtra?t.count*5:0;
    const choose=['卤蛋','酸菜','青菜'].map((s,i)=>button('side:'+i,art(i===0?'egg':i===1?'market':'park',27)+s,'choice '+(s===orderExtra?'selected':''))).join('');
-   m(t.name+' · 取餐单',row(art('rice',53),menu[g.recipe].name+' × '+t.count,'每份 '+dollars(t.unit)+' · 备好 '+fmt(g.stock)+' 份')+
+   const place=districts[t.destination-3];
+   m(t.name+' · 取餐单',(place?title(place.name+(arg===SPECIAL?' · 特别团餐':''),arg===SPECIAL?'已为你留单':'街区外送'):'')+row(art('rice',53),menu[g.recipe].name+' × '+t.count,'每份 '+dollars(t.unit)+' · 备好 '+fmt(g.stock)+' 份')+
    '<p class="hint">“老板，帮我加点'+t.extra+'！”</p>'+title('顺手加份小菜','合口味每份奖 ¥5')+
    '<div class="split">'+choose+'</div><div class="between"><span>本单结算'+(extra?' · 含奖励 '+dollars(extra):'')+'</span><b class="money big">'+dollars(t.value+extra)+'</b></div>'+
    '<div class="split">'+button('orders','换一单','sub')+(enough?button('serve','打包出餐'):button('pot','还缺 '+(t.count-g.stock)+' 份 ›'))+'</div>');break;
@@ -130,7 +166,7 @@ function renderPanel(keep=false){
    const next=POT-g.heat;
    m('卤锅 · 生产明细',row(art('heat',47),fmt(g.heat)+' / 50,000 TOK','<span class="bar" style="display:block"><i style="width:'+100*g.heat/POT+'%"></i></span>还差 '+fmt(next)+' TOK 出 '+yieldPer(g)+' 份')+
     stat([[fmt(g.potCount),'累计出锅'],[fmt(g.stock),'饭盒库存'],[fmt(g.sold),'累计售出']])+
-    '<p class="hint">每 5 万个已记录 Token 自动出一锅，余量保留。首次打开会计入今天的本地记录。游戏不会调用模型，也不会额外消耗 Token。</p>'+
+    '<p class="hint">每 5 万 Token 多出一锅，带来 1 单高价团餐，余量保留。首次打开计入今天的本地记录。日常备餐独立计时，不调用模型或消耗 Token。</p>'+
     '<p class="muted">基础 10 份'+(g.staff.includes(0)?' ＋ 师傅 2 份':'')+(g.shops.includes(1)?' ＋ 公园店 3 份':'')+'。'+(automatic(g)?'收银员每锅自动售出 5 份。':'库存可以留到下次卖。')+'</p>'+
     '<div class="split">'+button('tasks','用量来源','sub')+button('orders','接单卖饭')+'</div>');break;
  }
@@ -157,6 +193,7 @@ function renderPanel(keep=false){
  case 'ledger':{
   const hr=g.history.map(([time,s])=>'<div class="between"><small>'+clock(time)+'</small><span>'+esc(s)+'</span></div>').join('');
   m('经营账本',stat([[dollars(g.cash),'可用资金'],[dollars(g.earn),'累计收入']])+title('开局资金 ¥500','游戏币 · 含自动卖饭 '+fmt(g.autoSold)+' 份')+
+    row(art('rice',36),'街坊小单 '+fmt(g.streetOrders)+' 单','特别团餐已送 '+fmt(g.tickets[SPECIAL])+' 单 · 待送 '+fmt(g.specials)+' 单',button('orders','管理接单','sub small'))+
     row(art('heat',36),fmt(g.total)+' TOK','累计结算 · '+fmt(g.potCount)+' 锅',button('tasks','本机实况','sub small'))+
     '<div class="split">'+button('shops','管理分店')+button('market','市场学菜','sub')+'</div>'+
     '<hr>'+title('最近流水','本机保存')+'<div class="history">'+(hr||'<small>有了第一锅饭，就可以接单了。</small>')+'</div>'+button('help','玩法与数据','sub'));break;
@@ -180,9 +217,9 @@ function renderPanel(keep=false){
  case 'tasks':case 'detail':taskPanel(m);break;
  case 'help':{
    m('牛马开饭 · 上川篇','<p class="hint">'+(!bridge?'浏览器试玩使用模拟任务和独立存档。打开 Mac 应用才能查看本机实况。':!feed.ok?'本地记录暂时不可读。请确认本机 Codex 有会话记录，客户端数据库格式可能已变化。':'本机只读连接。仅使用可识别的本地记录，未识别的用量保持未知。')+'</p>'+
-    row(art('shop',36),'从红屋顶的猪脚饭店开始','点地图上的店招进后厨，点接单出餐。滚轮或触控板缩放，放大后拖动。定位键回总店。')+
+    row(art('shop',36),'从红屋顶的猪脚饭店开始','每 45 秒备好 2 份饭，默认自动接街坊小单。点左上角管理接单。拖动地图逛街区，点全图查看远处的订单，定位键回总店。')+
     row(art('team',36),'合伙人跟着任务上班','最近一次查阅去市场，编辑回店，测试到出餐点。子助手戴小厨师帽。点左下工牌看进度。')+
-    row(art('heat',36),'本地用量是灶火','5 万 Token 做 10 份饭。聘请街坊、学新菜、开分店提高产量和收入。没有离线惩罚。')+
+    row(art('heat',36),'本地用量是灶火','每 5 万 Token 额外做一锅饭，并吸引一单特别团餐。去科技园、欢乐港湾等地找客人，也能在店里接团餐。')+
     '<p class="muted">角色和游戏币只在本机保存。⌘P 切换置顶小窗，关窗后可从菜单栏恢复，⌘Q 退出。</p>'+
     button('sources','合伙人与接入','sub')+button('tasks','查看工作记录'));break;
  }
@@ -253,6 +290,7 @@ function dispatch(code){
   case 'size':if(bridge)post('size');else if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.();break;
   case 'step':demoStep();break;
   case 'in':zoomBy(1.25);break;
+  case 'overview':overview();break;
   case 'center':homeCamera();break;
   case 'out':zoomBy(.8);break;
   case 'order':startOrder(i);break;
@@ -264,10 +302,11 @@ function dispatch(code){
   case 'detail':go('detail',targets[i]);break;
   case 'side':orderExtra=['卤蛋','酸菜','青菜'][i];renderPanel(true);break;
   case 'serve':{
+   const destination=ticket(g,arg).destination;
    const result=complete(g,arg,orderSeq,orderExtra);
    if(result){
      changed('出餐成功　+'+dollars(result)+'　·　库存 '+fmt(g.stock)+' 份');
-     if(arg>0)deliver(arg);
+     if(destination>0)deliver(destination);
    }
    break;
   }
@@ -296,6 +335,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!panel.open&&shop)enter(false);
+ if(e.key==='Escape'&&!panel.open&&full)homeCamera();
  if(!panel.open&&e.key==='?')go('help');
 });
 panel.addEventListener('click',e=>{

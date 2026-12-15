@@ -9,8 +9,9 @@
 </head>
 <body>
 <div id="game">
- <div id="viewport" aria-label="上川街区，可拖动和缩放">
-  <div id="scene"><img id="back" alt="深圳宝安上川街区" draggable="false" src="shangchuan.png">
+ <div id="viewport" aria-label="深圳宝安，可拖动和缩放">
+  <div id="scene"><img id="back" alt="深圳宝安 · 从上川到海湾" draggable="false" src="shangchuan.png">
+   <img id="interior" alt="上川店后厨" draggable="false" src="kitchen.png" hidden>
    <div id="actors"></div><div id="pins"></div>
   </div>
  </div>
@@ -21,12 +22,18 @@
   <button id="resize" class="card square" data-act="size"></button>
   <button class="card square" data-act="help" title="玩法与数据" aria-label="玩法与数据">?</button>
  </header>
+ <button id="service" class="card" data-act="orders"></button>
  <button id="mode" data-act="help" hidden></button>
  <aside id="zoom" class="card">
+  <button data-act="overview" title="查看全图">全图</button>
   <button data-act="in" aria-label="放大">＋</button>
   <button data-act="center" aria-label="定位总店" title="定位总店">⌖</button>
   <button data-act="out" aria-label="缩小">−</button>
  </aside>
+ <div id="mapBar">
+  <b>深圳 · 宝安全图</b><span>点空地放大</span>
+  <button data-act="center">回总店　↗</button>
+ </div>
  <section id="bottom">
    <button id="signal" class="card" data-act="tasks"></button>
    <button id="kettle" class="card" data-act="pot"></button>

@@ -2,7 +2,14 @@ const assert=require('node:assert/strict');
 const path=require('path');
 const {pathToFileURL}=require('url');
 const {chromium}=require(process.env.PLAYWRIGHT_DIR||'playwright');
-const screenshot=async(p,name)=>{if(process.env.PREVIEW_DIR)await p.screenshot({path:path.join(process.env.PREVIEW_DIR,name+'.png')})};
+const screenshot=async(p,name)=>{
+ if(!process.env.PREVIEW_DIR)return;
+ await p.evaluate(async()=>{
+  await document.querySelector('#scene>img:not([hidden])').decode();
+  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+ });
+ await p.screenshot({path:path.join(process.env.PREVIEW_DIR,name+'.png')});
+};
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
  try{
@@ -11,14 +18,26 @@ const screenshot=async(p,name)=>{if(process.env.PREVIEW_DIR)await p.screenshot({
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.setDefaultTimeout(8000);p.setDefaultNavigationTimeout(30000);
  const tap=async op=>p.locator('button[data-act="'+op+'"]:visible').last().click();
  await p.goto(url);
- assert.equal(await p.locator('.pin').count(),7);
+ assert.equal(await p.locator('.pin').count(),12);
  await screenshot(p,'map');
- await tap('in');assert(await p.evaluate(()=>zoom>1));
+ await tap('overview');await screenshot(p,'overview');
+ assert.equal(await p.locator('.pin:visible').count(),12);
+ assert.match(await p.locator('.festival').innerText(),/科技园/);
+ for(const label of ['科技园','欢乐港湾','体育场','工业区','美食街']){
+  await p.locator('.pin').filter({hasText:label}).click();
+  assert.match(await p.locator('#contents').innerText(),new RegExp(label));
+  await tap('close');
+ }
+ await p.mouse.click(888,635);
+ assert(await p.evaluate(()=>!full&&dx<0&&dy<0));
+ await tap('center');
+ const startZoom=await p.evaluate(()=>zoom);
+ await tap('in');assert((await p.evaluate(()=>zoom))>startZoom);
  await p.mouse.move(325,450);await p.mouse.down();await p.mouse.move(455,480,{steps:5});await p.mouse.up();
  assert(await p.evaluate(()=>dx!==0));
  await tap('center');
- await tap('shop');await screenshot(p,'kitchen');
- await tap('orders');await tap('order:0');await tap('side:0');await tap('serve');
+ await tap('shop');assert(await p.locator('#interior').isVisible());await screenshot(p,'kitchen');
+ await p.locator('.pin[data-act=orders]').click();await tap('order:0');await tap('side:0');await tap('serve');
  assert.equal(await p.evaluate(()=>g.cash),575);
  await tap('hire');await tap('buy-staff:1');await tap('close');
  for(let i=0;i<12;i++)await tap('step');
@@ -36,9 +55,15 @@ const screenshot=async(p,name)=>{if(process.env.PREVIEW_DIR)await p.screenshot({
  for(const [width,height] of [[432,460],[390,440],[840,620],[1080,745]]){
   await p.setViewportSize({width,height});
   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
-  assert(await p.evaluate(()=>[...document.querySelectorAll('#bottom > *, #game >header>*, .pin:not([hidden])')].every(e=>{
+  assert(await p.evaluate(()=>[...document.querySelectorAll('#bottom > *, #game >header>*, #service, .pin:not(.offscreen)')].every(e=>{
    const r=e.getBoundingClientRect();return r.x>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
   })),width+' layout');
+  await tap('overview');
+  assert.equal(await p.locator('.pin:visible').count(),12,width+' overview labels');
+  assert(await p.evaluate(()=>[...document.querySelectorAll('.pin')].every(e=>{
+   const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;
+  })),width+' accessible markers');
+  await tap('center');
   await tap('shop');await tap('orders');await tap('close');await tap('shop');
  }
  const live=await browser.newPage({viewport:{width:1072,height:760}});
@@ -48,7 +73,7 @@ const screenshot=async(p,name)=>{if(process.env.PREVIEW_DIR)await p.screenshot({
  const now=Math.floor(Date.now()/1000);
  const t={id:'b',thread:'1',state:'running',start:now,seen:now,tokens:38610,events:[{stop:1,at:now,name:'编辑文件'}],project:'<b>我的项目</b>'};
  const payload={turns:[t],now,day:0,windows:1,ok:true,available:['Codex']};
- await live.evaluate(f=>{startNative('',false);receive(f);receive(f)},payload);
+ await live.evaluate(f=>{startNative('',false);sent.length=0;receive(f);receive(f)},payload);
  assert.equal(await live.evaluate(()=>g.total),38610);
  assert.equal(await live.evaluate(()=>sent.filter(d=>d.cmd==='save').length),1);
  await screenshot(live,'window');
@@ -61,7 +86,31 @@ const screenshot=async(p,name)=>{if(process.env.PREVIEW_DIR)await p.screenshot({
  assert.equal(await live.evaluate(()=>sent.at(-1).cmd),'open');
  await live.evaluate(()=>{dispatch('sources');dispatch('setup:3');dispatch('copy-config:3')});
  assert.equal(await live.evaluate(()=>sent.at(-1).value),'Trae');
+ // Run the visible timer with disconnected sources, then exercise sleep and catch-up.
+ const idle=await browser.newPage({viewport:{width:1072,height:760}});
+ idle.on('pageerror',e=>errs.push(e.message));
+ await idle.addInitScript(()=>{window.webkit={messageHandlers:{line:{postMessage:d=>{if(d.cmd==='save')window.saved=d.value}}}}});
+ await idle.clock.install({time:new Date('2026-06-01T12:00:00Z')});
+ await idle.goto(url);
+ await idle.evaluate(()=>{startNative('',false);receive({ok:false,turns:[]})});
+ await idle.clock.runFor(45000);
+ assert.deepEqual(await idle.evaluate(()=>[g.stock,g.cash,g.total,g.sold,g.specials]),[1,512,0,1,0]);
+ await idle.locator('#service').click();
+ await idle.locator('[data-act=auto]').click();
+ await idle.clock.runFor(45000);
+ assert.deepEqual(await idle.evaluate(()=>[g.stock,g.cash,g.total,g.sold,g.specials]),[3,512,0,1,0]);
+ await idle.locator('[data-act=auto]').click();
+ await idle.evaluate(f=>{f.turns[0].tokens=51000;receive(f);receive(f);dispatch('order:'+SPECIAL)},payload);
+ await idle.clock.runFor(45000);
+ assert.deepEqual(await idle.evaluate(()=>[g.specials,g.total,g.stock,panel.open]),[1,51000,14,true]);
+ await idle.evaluate(()=>{dispatch('close');enter(true);window.setSleeping(true)});
+ await idle.clock.fastForward(90000);
+ await idle.evaluate(()=>{window.setSleeping(false);window.setSleeping(false)});
+ assert.deepEqual(await idle.evaluate(()=>[g.specials,g.total,g.stock,g.tickets[SPECIAL],shop]),[0,51000,12,1,true]);
+ assert.equal(await idle.evaluate(()=>saved===JSON.stringify(g)),true);
+ await idle.evaluate(()=>{enter(false);dispatch('orders')});
+ await screenshot(idle,'orders');
  assert.deepEqual(errs,[]);
- console.log('PASS · UI gameplay, pan & zoom, compact window, hiring, auto-sales, branch, human wardrobe, save/reload, mock native reconnect');
+ console.log('PASS · 12 map markers, pan & zoom, compact window, hiring, timed orders, pause & sleep, branch, wardrobe, save/reload, native reconnect');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
