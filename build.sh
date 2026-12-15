@@ -1,10 +1,10 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-destination="${OUTPUT:-../牛马开饭.app}"
+destination="${OUTPUT:-../NIUMA FIGHT.app}"
 # Sign a clean bundle before Finder / cloud storage annotates the destination.
 staging="$(mktemp -d)"
-bundle="$staging/牛马开饭.app"
+bundle="$staging/NIUMA FIGHT.app"
 app="$bundle/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/Web"
 clang ${CHECK_FLAG:-} -fobjc-arc -O2 -Wall -mmacosx-version-min=13.0 -framework Cocoa -framework WebKit -lsqlite3 \

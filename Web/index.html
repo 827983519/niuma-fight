@@ -4,54 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>牛马开饭 · 上川</title>
+<title>NIUMA FIGHT · 都市异界</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="street.css">
 </head>
 <body>
 <div id="game">
- <div id="viewport" aria-label="深圳宝安，可拖动和缩放">
-  <div id="scene"><img id="back" alt="深圳宝安 · 从上川到海湾" draggable="false" src="shangchuan.png">
-   <img id="interior" alt="上川店后厨" draggable="false" src="kitchen.png" hidden>
-   <div id="lighting" aria-hidden="true"></div>
-   <div id="passers" aria-hidden="true"></div>
-   <div id="actors"></div><div id="pins"></div>
+ <div id="view">
+  <div id="board">
+   <img id="terrain" src="city-map.png" alt="穿越异界的深圳" draggable="false">
+   <div id="city"><div id="walls"></div><div id="sites"></div><div id="people"></div></div>
+   <div id="atlas" hidden><img src="atlas.png" draggable="false" alt="云海异界"><div id="route"></div></div>
   </div>
  </div>
- <header>
-  <button id="location" class="card" data-act="location"></button>
-  <button id="mail" class="card" data-act="inbox" aria-label="街坊来信"></button>
-  <button id="wallet" class="card" data-act="ledger"></button>
-  <button id="resize" class="card square" data-act="size"></button>
-  <button class="card square" data-act="help" title="玩法与数据" aria-label="玩法与数据">?</button>
+ <header id="top">
+  <button id="brand" data-do="brief" class="glass"></button>
+  <div class="glass" id="resources"></div>
+  <button id="resize" data-do="size" class="glass square" aria-label="切换悬浮窗"></button>
+  <button data-do="help" class="glass square" id="help" aria-label="玩法与接入">?</button>
  </header>
- <button id="service" class="card" data-act="orders"></button>
- <div id="rain" aria-hidden="true"></div>
- <button id="mode" data-act="help" hidden></button>
- <aside id="zoom" class="card">
-  <button data-act="overview" title="查看全图">全图</button>
-  <button data-act="in" aria-label="放大">＋</button>
-  <button data-act="center" aria-label="定位总店" title="定位总店">⌖</button>
-  <button data-act="out" aria-label="缩小">−</button>
- </aside>
- <div id="mapBar">
-  <b>深圳 · 宝安全图</b><span>点空地放大</span>
-  <button data-act="center">回总店　↗</button>
- </div>
- <section id="bottom">
-   <button id="signal" class="card" data-act="tasks"></button>
-   <button id="kettle" class="card" data-act="pot"></button>
-   <nav class="card" id="nav"></nav>
- </section>
+ <button id="mode" hidden></button>
+ <button id="live" data-do="tasks"></button>
+ <aside class="glass" id="lens"></aside>
+ <button id="advisor" class="glass"></button>
+ <button id="trip" class="glass" hidden data-do="trip"></button>
+ <footer id="dock">
+  <button id="work" class="glass" data-do="tasks"></button>
+  <nav id="nav" class="glass"></nav>
+  <button id="go"></button>
+ </footer>
+ <section id="battle" hidden></section>
+ <dialog id="panel">
+  <header><button data-do="back" aria-label="返回" id="back" hidden>‹</button><h2 id="heading"></h2><button data-do="close" aria-label="关闭">×</button></header>
+  <article id="body"></article>
+ </dialog>
  <div id="toast" role="status" hidden></div>
- <dialog id="panel"><header><h2 id="title"></h2><button class="x" data-act="close" aria-label="关闭">×</button></header>
- <article id="contents"></article></dialog>
 </div>
-<script src="business.js"></script>
-<script src="city.js"></script>
+<script src="engine.js"></script>
 <script src="art.js"></script>
+<script src="visual.js"></script>
 <script src="scene.js"></script>
-<script src="street.js"></script>
+<script src="panels.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,14 +1,9 @@
 'use strict';
-const ink='#493738', ivory='#fff9df', amber='#ffbd43';
+const ivory='#fff9df', amber='#ffbd43';
 function pen(canvas,size,scale){
  canvas.width=canvas.height=size*scale;
  const c=canvas.getContext('2d');c.scale(scale,scale);c.lineJoin='round';c.lineCap='round';
- function r(x,y,w,h,col,rad=.5){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,rad);c.fill()}
- function o(x,y,w,h,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill()}
- function l(a,b,x,y,col,n=1){c.strokeStyle=col;c.lineWidth=n;c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke()}
- function frame(x,y,w,h,col){r(x,y,w,h,ink,2.2);r(x+1,y+1,w-2,h-2,col,1.5)}
- function shape(d,fill,stroke=ink){const p=new Path2D(d);c.fillStyle=fill;c.fill(p);if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke(p)}}
- return {o,r,l,frame,shape,c};
+ return {c};
 }
 // Layered portraits and full-body sprites share their rig. Outfits, appearance and
 // tool provider are independent, including when a live project changes stations.
@@ -91,81 +86,21 @@ function human(el,a,pose='normal'){
   path('M16 27Q17 5 47 6Q76 4 80 27Z',top);
   box(23,23,62,8,4,top);oval(48,15,5,5,ivory,null)
  }
- if(pose==='tray'||pose==='work'){
-  path('M23 72H73Q68 89 48 89Q27 88 23 72Z',ivory);
-  for(const x of [33,47,61])oval(x,71,9,5,x===61?'#70ac50':'#b15528');
-  box(22,73,52,4,2,'#e46344');oval(48,81,3,3,'#d94526',null);
-  oval(27,79,6,5,tone);oval(69,79,6,5,tone)
- }
- if(pose==='ride'){
-  // Helmet and electric delivery scooter, facing right.
-  path('M14 32Q12 3 46 3Q78 3 81 31L71 30Q50 16 23 36Z','#f4aa31');
-  path('M43 4L53 4L62 26L51 25Z',ivory,null);
-  path('M59 28Q75 23 87 32L76 35Z','#ffeec0');
-  for(const x of [20,77]){oval(x,85,9,9,line);oval(x,85,4,4,ivory,null)}
-  box(2,53,24,23,4,'#269a82');box(4,58,20,5,1,ivory,null);
-  path('M7 80Q7 70 24 70H44L54 80H61L67 61L77 65L84 80L63 87H42L32 80Z','#49b699');
-  path('M77 74L72 58H60',null,line);
-  oval(77,62,6,5,'#ffe28e');oval(62,64,6,5,tone);box(38,71,15,16,5,'#365776');
-  box(38,81,20,7,3,ivory);
+ if(pose==='field'){
+  path('M21 59L38 65L48 81L58 65L75 59L71 75L58 78L56 85H40L38 78L25 75Z','#355177');
+  path('M42 72L48 67L54 72L48 79Z','#59ecfc','#d2fdff');
  }
 }
-function icon(el,k){
- const {o,r,l,frame,shape}=pen(el,24,4),red='#ed734e',mint='#50b895',navy='#366680',white=ivory;
- if(k==='coin'){
-  o(12,12,10,10,'#854323');o(12,11,9,9,'#ffb119');o(12,10,8,8,'#ffe27d');
-  o(12,11,6,6,'#f7981f');r(10,7,4,8,'#fff19d');r(8,10,8,3,'#fff19d');r(6,4,4,2,'white');
- }else if(k==='heat'){
-  shape('M12 22C6 22 1 18 4 10Q5 12 7 12Q6 7 12 1Q12 5 16 8Q18 10 18 12Q20 11 20 8C23 15 20 22 12 22Z',red,'#ca5426');
-  shape('M12 21C6 21 7 14 12 10C12 13 19 17 14 21Z','#ffdf69',null);
- }else if(k==='shop'||k==='home'){
-  frame(3,9,18,13,'#f3bc73');frame(6,13,5,8,'#936041');frame(12,13,7,6,'#96dbdd');
-  const roof=k==='home'?mint:red;
-  shape('M5 4H19L22 10Q22 14 18 12Q16 14 14 12Q12 14 10 12Q8 14 6 12Q2 14 2 10Z',roof);
-  shape('M8 4.5H10.5L10 12Q8 13.2 6 12ZM13.5 4.5H16L18 12Q16 13.2 14 12Z',white,null);
-  l(2,22,22,22,ink,1.3);
- }else if(k==='team'){
-  for(const [x,y,col] of [[16,8,mint],[8,12,amber]]){
-   o(x,y+7,7,5,ink);o(x,y+7,6,4,col);o(x,y,6,6,ink);o(x,y,5,5,'#ffe0a3');r(x-4,y-3,9,2,col);r(x-5,y-1,10,1,ink);r(x-2,y+1,1,2,ink);r(x+2,y+1,1,2,ink);
-  }
- }else if(k==='shirt'){
-  shape('M9 3Q12 9 15 3L20 5L23 10L18.5 13L17.5 11V21H6.5V11L5.5 13L1 10L4 5Z',mint);
-  r(13,10,3,2,white);l(7,18,17,18,'#89e2b1');
- }else if(k==='book'){
-  frame(3,3,18,20,'#ac5734');frame(3,1,18,19,'#ed9850');r(5,2,2,17,'#ba6539');r(5,20,15,2,white);r(9,5,9,5,white);r(10,7,7,1,ink);r(14,17,3,6,mint);
- }else if(k==='metro'){
-  frame(3,2,18,18,mint);frame(5,5,14,8,'#bbe4f4');r(11,6,2,6,navy);r(6,15,3,2,white);r(15,15,3,2,white);l(7,19,4,22,ink,2);l(15,19,18,22,ink,2);
- }else if(k==='park'||k==='market'){
-  if(k==='park'){r(10,14,4,9,ink);o(12,11,10,7,ink);o(12,8,7,7,ink);o(12,11,9,6,'#359261');o(12,8,6,6,'#87c653');r(7,5,4,2,'#d8ed7b')}
-  else{for(const x of [6,12,18]){o(x,10,5,6,ink);o(x,10,4,5,x===6?red:x===12?amber:mint);r(x-1,2,3,4,'#48864b')}
-   frame(3,12,18,10,'#ce8445');r(1,11,22,4,ink);r(2,12,20,2,'#f7c067');r(5,17,14,1,'#985531');}
- }else if(k==='letter'){
-  frame(1,4,22,16,'#ffce7f');shape('M2 5H22L12 14Z',ivory);
-  o(12,14,3,3,'#d65c43');o(12,14,1.4,1.4,ivory);
- }else if(k==='moon'){
-  shape('M13 2A10 10 0 1 0 22 15Q10 18 13 2Z','#ffc556','#cf883a');
-  shape('M19 3L20 6L23 7L20 8L19 11L18 8L15 7L18 6Z','#6494ad',null);
- }else if(k==='rain'||k==='cloud'){
-  shape('M5 16C0 16 0 8 6 8C8 1 16 2 17 8C24 8 24 16 19 16Z','#d4e9eb','#608496');
-  if(k==='rain')for(const x of [7,13,19])l(x,18,x-2,21,'#409dc3',2);
- }else if(k==='sun'){
-  for(let i=0;i<8;i++){const a=i*Math.PI/4;l(11+Math.sin(a)*8,11+Math.cos(a)*8,11+Math.sin(a)*10,11+Math.cos(a)*10,'#ec8626',2)}
-  o(12,12,6,6,'#ec8626');o(12,12,5,5,'#ffd052');r(9,9,3,2,white);
- }else{
-  o(12,15,10,7,ink);o(12,15,9,6,white);r(2,12,20,4,ink);r(3,13,18,2,red);
-  for(const x of [7,13,18]){o(x,10,5,4,ink);o(x,10,4,3,x===18?'#69ae51':'#bb562d');r(x-2,8,4,1,amber)}
-  if(k==='egg'){o(12,8,5,6,ink);o(12,8,4,5,white);o(12,9,3,3,amber)}
- }
-}
+const colors=['#248777','#e06643','#4974a9','#965ba6','#de9b2c'];
 const sprites=new Map();
-function picture(key,pose='normal'){
- const name=JSON.stringify(key)+pose;
- if(!sprites.has(name)){
+function art(a,size=40,pose='normal'){
+ const {skin,face,suit,color,hat}=a;
+ const key=[skin,face,suit,color,hat,pose].join('/');
+ if(!sprites.has(key)){
   const el=document.createElement('canvas');
-  if(typeof key==='string')icon(el,key);else human(el,key,pose);
-  if(sprites.size>180)sprites.clear();
-  sprites.set(name,el.toDataURL());
+  human(el,a,pose);
+  if(sprites.size>=144)sprites.clear();
+  sprites.set(key,el.toDataURL());
  }
- return sprites.get(name);
+ return '<img class="person" alt="" width="'+size+'" height="'+size+'" draggable="false" src="'+sprites.get(key)+'">';
 }
-function art(key,size=26,pose){return '<img class="sprite'+(typeof key==='string'?'':' person')+'" alt="" width="'+size+'" height="'+size+'" src="'+picture(key,pose)+'">'}

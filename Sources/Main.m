@@ -37,13 +37,13 @@ static id visibleWindows(void) {
     NSMenu *main = [NSMenu new];
     NSMenu *app = [NSMenu new];
     [[main addItemWithTitle:@"" action:nil keyEquivalent:@""] setSubmenu:app];
-    [app addItemWithTitle:@"关于牛马开饭" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [app addItemWithTitle:@"关于NIUMA FIGHT" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [app addItem:[NSMenuItem separatorItem]];
     [app addItemWithTitle:@"切换悬浮窗" action:@selector(toggleSize:) keyEquivalent:@"p"].target = self;
-    [app addItemWithTitle:@"隐藏牛马开饭" action:@selector(hide:) keyEquivalent:@"h"];
+    [app addItemWithTitle:@"隐藏NIUMA FIGHT" action:@selector(hide:) keyEquivalent:@"h"];
     [app addItemWithTitle:@"最小化" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [app addItemWithTitle:@"关闭" action:@selector(performClose:) keyEquivalent:@"w"];
-    [app addItemWithTitle:@"退出牛马开饭" action:@selector(terminate:) keyEquivalent:@"q"];
+    [app addItemWithTitle:@"退出NIUMA FIGHT" action:@selector(terminate:) keyEquivalent:@"q"];
     NSApp.mainMenu = main;
     NSMenu *edit = [NSMenu new];
     [[main addItemWithTitle:@"编辑" action:nil keyEquivalent:@""] setSubmenu:edit];
@@ -53,11 +53,11 @@ static id visibleWindows(void) {
     [edit addItemWithTitle:@"粘贴" action:@selector(paste:) keyEquivalent:@"v"];
     [edit addItemWithTitle:@"全选" action:@selector(selectAll:) keyEquivalent:@"a"];
     _tray = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
-    _tray.button.title = @" 开饭";
-    _tray.button.image = [NSImage imageWithSystemSymbolName:@"fork.knife" accessibilityDescription:@"牛马开饭"];
+    _tray.button.title = @" 异界";
+    _tray.button.image = [NSImage imageWithSystemSymbolName:@"building.2.fill" accessibilityDescription:@"NIUMA FIGHT"];
     _tray.button.target = self;
     _tray.button.action = @selector(restore:);
-    _tray.button.toolTip = @"打开牛马开饭";
+    _tray.button.toolTip = @"打开 NIUMA FIGHT";
     _partners = [[Partners alloc] initWithRoot:NSHomeDirectory()];
     _feed = [[Feed alloc] initWithHome:[NSHomeDirectory() stringByAppendingPathComponent:@".codex"]];
     NSRect visible = NSScreen.mainScreen.visibleFrame;
@@ -67,9 +67,9 @@ static id visibleWindows(void) {
                 backing:NSBackingStoreBuffered defer:NO];
     _window.releasedWhenClosed = NO;
     _window.delegate = self;
-    _window.title = @"牛马开饭";
+    _window.title = @"NIUMA FIGHT";
     _window.titlebarAppearsTransparent = YES;
-    _window.backgroundColor = [NSColor colorWithSRGBRed:0.98 green:0.976 blue:0.91 alpha:1];
+    _window.backgroundColor = [NSColor colorWithSRGBRed:0.76 green:0.91 blue:0.95 alpha:1];
     _window.minSize = NSMakeSize(390, 468);
     [_window center];
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
@@ -131,7 +131,7 @@ static id visibleWindows(void) {
     if (wait) summary = [summary stringByAppendingFormat:@"  !%d",wait];
     if (![snapshot[@"ok"] boolValue]) summary = @" —";
     _tray.button.title = summary;
-    _tray.button.toolTip = [NSString stringWithFormat:@"牛马开饭 · %d 个主任务，%d 个子助手，%d 个等确认。点击打开",count,children,wait];
+    _tray.button.toolTip = [NSString stringWithFormat:@"NIUMA FIGHT · %d 个主任务，%d 个子助手，%d 个等确认。点击打开",count,children,wait];
 }
 - (void)poll {
     if (_busy) return;
@@ -173,7 +173,11 @@ static id visibleWindows(void) {
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)nav {
     [_timer invalidate];
     _lastFrame = nil;
-    NSString *save = [NSUserDefaults.standardUserDefaults stringForKey:@"cityGame"] ?: @"";
+#ifdef LOCAL_CHECK
+    NSString *save = @"";
+#else
+    NSString *save = [NSUserDefaults.standardUserDefaults stringForKey:@"riftGame"] ?: @"";
+#endif
     [webView callAsyncJavaScript:@"window.startNative(save,compact)" arguments:@{@"save":save,@"compact":@(_compact)}
         inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result,NSError *error) {
         if (error) NSLog(@"页面启动失败 %@",error);
@@ -210,7 +214,7 @@ static id visibleWindows(void) {
 #ifdef LOCAL_CHECK
         return;
 #endif
-        [NSUserDefaults.standardUserDefaults setObject:value forKey:@"cityGame"];
+        [NSUserDefaults.standardUserDefaults setObject:value forKey:@"riftGame"];
     } else if ([cmd isEqual:@"open"] && [_ids containsObject:value] && [[NSUUID alloc] initWithUUIDString:value]) {
         NSURL *url = [NSURL URLWithString:[@"codex://threads/" stringByAppendingString:value]];
         if (![NSWorkspace.sharedWorkspace openURL:url])
