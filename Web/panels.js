@@ -33,6 +33,35 @@ const dispatches=[
  '王座上的霜灵认定供暖站偷走了冬天。工程师带上了一张热泵原理图，想和它谈谈。',
  '赤曜古龙从裂隙中醒来。河谷所有钟楼同时鸣响，深圳的地标也收到了来自上海的同步信号。'
 ];
+const loot=t=>(t.gold?'+'+t.gold+' 金币 · ':'')+'+'+t.mat+' 建材';
+function campChoices(who){
+ return h('城外采集')+NF.camps.map((c,j)=>{
+  const t=NF.atCamp(g,j),choose=who===undefined||!!t;
+  const yieldInfo=who===undefined?c:NF.supply(g,who,j);
+  return row(icon(j?'gold':'mat'),c.name+' · '+duration(t?t.end-g.at:c.duration),
+   t?NF.providers[t.who]+' · '+Crew.status(t):loot(yieldInfo)+(yieldInfo.active?' · 已加成 50%':''),
+   btn(choose?'camp:'+j:'collect:'+who+':'+j,choose?t?'查看':'选人':'派遣',choose?'mini':'primary'));
+ }).join('');
+}
+function campPanel(j){
+ const c=NF.camps[j],t=NF.atCamp(g,j);
+ if(!t)return [c.name+' · 派遣采集',
+  hint('往返共 '+duration(c.duration)+'。出发时对应 Agent 有任务运行，本趟物资增加 50%。不消耗算力。')+
+  g.team.map((v,i)=>{
+   const busy=NF.away(g,i),gain=NF.supply(g,i,j);
+   return row(art(v,40),NF.providers[i]+' · '+esc(v.name),busy?'已外派':loot(gain)+(gain.active?' · 已加成 50%':''),
+    btn('collect:'+i+':'+j,busy?'外派中':'派遣',gain.active&&!busy?'primary':'mini',busy));
+  }).join('')];
+ const i=t.who,remaining=t.end-g.at;
+ return [c.name+' · '+Crew.status(t),
+  row(Crew.preview,NF.providers[i]+' · '+esc(g.team[i].name),duration(remaining)+' 后回城'+
+    (t.recall?' · 已召回':'<br>'+loot(t)+(t.active?' · 已加成 50%':'')))+
+  meter(c.duration-remaining,c.duration)+
+  primary('city','回主城看现场')+
+  (t.recall?'':sub('autoGather:'+i,t.repeat?'停止连续采集':'开启连续采集')+
+   (NF.leg(t,g.at).phase==='back'?'':sub('recall:'+i,'提前召回 · 本趟无收益'))+
+   hint('物资在回城时入库。连续采集会在每次出发时重新计算加成。'))];
+}
 function playPanel(page,arg,extra){
  const s=NF.stats(g),k=arg,i=Number(arg),lev=NF.lv(g,k),idle=!NF.online(g);
  const ready=NF.compute(g),[target,tip]=NF.advice(g);
@@ -122,18 +151,19 @@ function playPanel(page,arg,extra){
   const villager={face:'fang',suit:0,color:4,hat:6,skin:1};
   return ['风车村 · 深圳城外',row(art(villager,55),'磨坊主米娅',g.stage>=2?'磨坊小径已通车':'来自麦田的求助')+hint(message)+
    (idle?intro()+primary('build','先恢复城内供应'):g.stage<2?primary('stage:'+g.stage,'前往'+NF.stages[g.stage][0]):'')+
-   (g.trip?sub('trip','查看远征 · '+NF.journeys[g.trip.index][0]):idle?'':btn('send:0','派队往返风车村 · '+(g.chief===7?8:10)+' 分钟',g.stage>=2?'primary':'sub'))+
+   (g.trip?sub('trip','查看远征 · '+NF.journeys[g.trip.index][0]):idle?'':NF.posted(g,g.chief)?sub('team','主将正在采集 · 更换主将'):btn('send:0','派队往返风车村 · '+(g.chief===7?8:10)+' 分钟',g.stage>=2?'primary':'sub'))+
    split(sub('station','去城门总站'),sub('atlas','查看河谷地图'))];
  }
+ case 'camp':return campPanel(i);
  case 'trip':{
   const t=g.trip;
-  return ['定时远征',row(art(g.team[t?.chief??g.chief],55,'field'),esc(g.team[t?.chief??g.chief].name)+' · 领队','已完成 '+g.rounds+' 次远征，收益自动入账')+
+  return ['派遣将领',campChoices()+h('定时远征')+row(art(g.team[t?.chief??g.chief],55,'field'),esc(g.team[t?.chief??g.chief].name)+' · 领队','已完成 '+g.rounds+' 次远征，收益自动入账')+
    (t?h(NF.journeys[t.index][0]+' · '+duration(t.end-g.at))+meter(t.duration-(t.end-g.at),t.duration)+
    hint('每次带回 '+costText(t))+
    sub('repeat',t.repeat?'关闭自动重复':'开启自动重复')+sub('cancelTrip','提前召回 · 本轮无收益'):
-   (idle?hint('先完成四项应急工程。')+sub('build','前往建设'):'')+
+   (idle?hint('先完成四项应急工程。')+sub('build','前往建设'):NF.posted(g,g.chief)?sub('team','主将正在采集 · 更换主将'):'')+
     NF.journeys.map(([name,min,coins,mat],n)=>row(icon('trip'),name+' · '+duration(min*60000*(g.chief===7?.8:1)),
-    '基础收益 '+coins+' 金币 · '+mat+' 建材',btn('send:'+n,'出发','mini',idle))).join('')+
+    '基础收益 '+coins+' 金币 · '+mat+' 建材',btn('send:'+n,'出发','mini',idle||!!NF.posted(g,g.chief)))).join('')+
     '<small>出发后可开启自动重复。每个已通关关卡增加 8% 收益。远征可在离线时完成，不影响本机任务和主动征战。</small>')];
  }
  case 'stages':{
@@ -155,6 +185,7 @@ function playPanel(page,arg,extra){
    hint('整座深圳跌入异界，你的电脑是与原世界的连接。三角形的蓝色建筑是鹏城 AI 的算力核心。')+
    row(icon('wall'),'生存与重建','点公路上的城墙标记开工，再恢复电力、净水和粮食。可把后三项交给 AI。点「＋」选址，点城区标记升级。')+
    row(icon('core'),'连接真实工作','每 1 万已记录 Token 生成 1 算力。运行中的主任务与子助手加速施工。核心按城市状态提供建议，不会调用模型。')+
+   row(icon('mat'),'出城采集','点击街上的将领，派去林场或矿场。出发时对应 Agent 正在运行，本趟多带回 50% 物资。可同时派两人，分头采集。')+
    row(icon('trip'),'远征与地标觉醒','远征自动产出。征战需要主动发起，完成第 2、5 关可接入新地块，第 5 关还可解锁东方明珠。')+
    '<small>拖动地图平移，滚轮缩放。⌘P 切换悬浮窗，关窗后从菜单栏恢复。桌面使用本机只读记录，浏览器独立模拟试玩。</small>'+
    split(sub('sources','接入管理'),primary('core','AI 核心'))];
@@ -162,12 +193,12 @@ function playPanel(page,arg,extra){
 }
 function teamPanel(page,i){
  const crew=g.team,p=crew[i],a=draft;
- if(page==='team')return ['城市将领',hint('将领平时参与城市生产，出征时可担任主将。出勤、收工、算力和远征都能积累经验。')+
-  crew.map((v,n)=>btn('person:'+n,art(v,50)+'<span>'+esc(v.name)+' · '+NF.providers[n]+'<small>'+NF.roles[n]+' · Lv.'+NF.rank(v)+' · '+NF.traits[n]+'</small></span>'+(g.chief===n?'主将':'›'),'choose '+(g.chief===n?'selected':''))).join('')+
+ if(page==='team')return ['城市将领',hint('点将领可以派去林场或矿场。对应 Agent 在出发时有任务运行，这一趟多带回 50% 物资。')+
+  crew.map((v,n)=>btn('person:'+n,art(v,50)+'<span>'+esc(v.name)+' · '+NF.providers[n]+'<small>'+NF.roles[n]+' · Lv.'+NF.rank(v)+' · '+NF.traits[n]+'</small></span>'+(NF.away(g,n)?'外派中':g.chief===n?'主将':'›'),'choose '+(g.chief===n?'selected':''))).join('')+
   sub('sources','设置本地接入')];
  if(page==='dress'){
   const choices=(key,items)=>'<div class="choices">'+items.map((name,n)=>btn('pick:'+key+':'+n,art({...a,[key]:n},37)+name,'option '+(a[key]===n?'selected':''))).join('')+'</div>';
-  return ['将领形象 · '+NF.providers[i],'<div class="row">'+art(a,76)+'<input id="nickname" value="'+esc(a.name)+'" maxlength="8" aria-label="将领名字"></div>'+
+  return ['将领形象 · '+NF.providers[i],'<div class="row">'+Crew.preview+'<input id="nickname" value="'+esc(a.name)+'" maxlength="8" aria-label="将领名字"></div>'+
    '<div class="choices">'+['林','雨','华叔','阿美','芳姨','小夏'].map((name,n)=>{
      const f=['lin','yu','bo','mei','fang','xia'][n];
      return btn('pick:face:'+f,art({...a,face:f},40)+name,'option '+(a.face===f?'selected':''));
@@ -175,11 +206,18 @@ function teamPanel(page,i){
    h('服装')+choices('suit',['工装','正装','帽衫','条纹'])+h('徽章')+choices('hat',['无','菱形','星章','三杠','星芒','盾徽','六角'])+
    h('识别色')+choices('color',['翠绿','赤橙','蓝','紫','金'])+h('光影')+choices('skin',['自然','暖光','柔光','硬光'])+primary('wear:'+i,'保存形象')];
  }
- const rank=NF.rank(p);
- return [NF.providers[i]+' · '+NF.roles[i],row(art(p,68),esc(p.name)+' · Lv.'+rank,'主将效果　'+NF.traits[i])+
+ const rank=NF.rank(p),t=NF.posted(g,i);
+ const tasks=threads.filter(v=>role(v)===i&&['running','waiting'].includes(v.state));
+ const assign=t?primary('camp:'+t.site,NF.camps[t.site].name+' · '+Crew.status(t)+' · '+duration(t.end-g.at)):
+  g.trip?.chief===i?primary('trip','正在远征 · '+duration(g.trip.end-g.at)):campChoices(i);
+ return [NF.providers[i]+' · '+NF.roles[i],row(Crew.preview,esc(p.name)+' · Lv.'+rank,
+    '主将效果　'+NF.traits[i]+'<br>'+fmt(p.tokens)+' TOK · 采集 '+(p.loads||0)+' 趟',sub('dress:'+i,'换装'))+
+  assign+sub('locate:'+i,g.trip?.chief===i?'去河谷看远征':'在主城查看人物')+
+  (tasks.length?h((bridge?'本机':'模拟')+'任务 · '+tasks.length)+tasks.map(v=>
+    btn('worker:'+threads.indexOf(v),icon('tasks')+'<span>'+esc(actionName(v))+'<small>'+esc(stateOf(v))+' · '+tok(v)+' TOK</small></span>›','choose')).join(''):'')+
   statsBox([['出勤',fmt(p.shifts)],['收工',fmt(p.done)],['经验',fmt(NF.xp(p))]])+
-  meter(NF.xp(p),6*rank*rank)+hint(fmt(p.tokens)+' TOK 已入账。出勤和明确收工各 +3 经验，每 5 万 Token +1，远征归来 +2。主将每级增加 2 点城市输出。')+
-  primary('chief:'+i,g.chief===i?'担任主将中':'任命为主将',g.chief===i)+split(sub('dress:'+i,'换装与改名'),sub('tasks','工作记录'))];
+  meter(NF.xp(p),6*rank*rank)+hint('出勤和明确收工各 +3 经验，每 5 万 Token 或每 10 趟采集 +1，远征归来 +2。主将每级增加 2 点城市输出。')+
+  split(primary('chief:'+i,g.chief===i?'担任主将中':'任命为主将',g.chief===i),sub('tasks','工作记录'))];
 }
 function feedPanel(page,i){
  const src=NF.providers[i];

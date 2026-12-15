@@ -129,4 +129,50 @@ function rebuild(){
 }
 assert.throws(()=>N.restore('{"version":2}'));
 assert.throws(()=>load({...N.fresh(),trip:{duration:0,end:0}}));
-console.log('City, compute, logistics, defense, expeditions and ten stages passed.');
+{
+ const g=N.fresh(0);
+ delete g.gathers;delete g.running;
+ const old=load(g);
+ assert.deepEqual(old.gathers,[]);
+ assert.equal(N.gather(old,-1,0),false);assert.equal(N.gather(old,3,9),false);
+ assert.equal(N.gather(old,0,0),true);
+ assert.equal(N.gather(old,0,1),false);assert.equal(N.gather(old,1,0),false);
+ assert.equal(N.gather(old,1,1),true);
+ assert.equal(N.leg(N.posted(old,0),4000).phase,'out');
+ alive(old,13000);
+ assert.equal(N.leg(N.posted(old,0),old.at).phase,'collect');
+ const active=load(old);
+ assert.ok(N.recall(active,1));
+ assert.equal(N.leg(N.posted(active,1),active.at).loaded,false);
+ alive(active,12000);
+ assert.equal(N.posted(active,1),undefined);
+ assert.equal(N.leg(N.posted(active,0),active.at).loaded,true);
+ assert.equal(N.recall(active,0),false);
+ const m=active.mat;
+ alive(active,11000);
+ assert.equal(active.gathers.length,0);assert.equal(active.team[0].loads,1);
+ assert.ok(Math.abs(active.mat-m-10-9*11/60)<1e-6);
+ const saved=load(active);
+ N.advance(saved,saved.at-1000);
+ assert.equal(saved.mat,active.mat);
+ assert.equal(saved.team[0].loads,1);
+ assert.ok(N.gather(saved,1,0));alive(saved,3300);
+ const progress=N.leg(saved.gathers[0],saved.at).p;
+ assert.ok(N.recall(saved,1));assert.equal(N.leg(saved.gathers[0],saved.at).p,progress);
+ alive(saved,3300);assert.equal(saved.gathers.length,0);
+}
+{
+ const g=rebuild();
+ N.receive(g,{ok:true,turns:[{source:'Codex',id:'1',thread:'x',state:'running'}]});
+ assert.equal(N.supply(g,0,0).mat,15);assert.equal(N.supply(g,1,0).mat,10);
+ assert.ok(N.gather(g,0,0));g.gathers[0].repeat=true;
+ assert.equal(N.journey(g,0,false),false);
+ g.chief=1;assert.ok(N.journey(g,0,false));assert.equal(N.gather(g,1,1),false);
+ alive(g,108000);assert.equal(g.team[0].loads,3);assert.equal(g.gathers[0].mat,10);
+ const resumed=load(g);
+ alive(resumed,N.MAX_IDLE*2);assert.equal(resumed.team[0].loads,803);
+ assert.equal(resumed.team[1].runs,1);
+ assert.equal(resumed.history.length,30);
+ assert.throws(()=>load({...resumed,gathers:[{...resumed.gathers[0],end:0}]}));
+}
+console.log('Gathering, city, compute, logistics, defense, expeditions and ten stages passed.');

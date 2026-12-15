@@ -39,6 +39,8 @@ function layout(){
  board.classList.toggle('distant',scale<.46);
  $('lens').querySelector('[data-do="in"]').disabled=zoom>=2.4;
  $('lens').querySelector('[data-do="out"]').disabled=zoom<=.65;
+ board.style.setProperty('--human',clamp(98*scale,34,135)+'px');
+ if(ready)Crew.animate();
 }
 function homeMap(){zoom=1;dx=dy=0;layout()}
 function zoomAt(by,x=view.clientWidth/2,y=view.clientHeight/2){
@@ -111,23 +113,6 @@ function cityLayer(){
  out+=`<button class="station" data-do="station" aria-label="城门站 · 公交接驳" style="${where(227,838)}">${icon('rail')}${tag('城门站','site-name')}</button>`;
  out+=`<button class="village" data-do="village" style="${where(1127,254)}">风车村 ${icon('arrow')}</button>`;
  html($('sites'),out);
- const present=threads.filter(t=>['running','waiting'].includes(t.state));
- const staff=(present.length?present:[null]).slice(0,6);
- const posts=[[497,399],[782,448],[359,466],[1003,399],[645,507],[770,328]];
- g.jobs.forEach((job,i)=>{
-  const [x,y]=plots[job.plot]||[869,502];
-  posts[i]=[x+(x>600?-83:83),y+24];
- });
- const free=new Set(posts.map((_,i)=>i));
- html($('people'),staff.map((t,i)=>{
-  const stop=i<g.jobs.length?i:t?.events?.at(-1)?.stop||0;
-  const spot=free.has(stop)?stop:free.values().next().value;
-  free.delete(spot);
-  const [x,y]=posts[spot],a=g.team[t?role(t):g.chief];
-  const title=esc(a.name+' · '+stateOf(t)+(t?' · '+tok(t)+' TOK':''));
-  return `<button class="person-pin ${t?.state||'idle'}" title="${title}" aria-label="${title}" data-do="${t?'worker:'+threads.indexOf(t):'team'}" style="${where(x,y)}">
-   ${art(a,36)}${t?.state==='waiting'?'<b>!</b>':''}</button>`;
- }).join(''));
 }
 const zones=[[525,523],[255,276],[736,749],[851,333],[1280,712],[1287,281]];
 const millRoad='M284 575 C258 535 326 510 332 457';
@@ -142,9 +127,7 @@ function renderAtlas(){
  let body=`<button class="home-pin" style="${where(235,781)}" data-do="city">${icon('city')}深圳</button>`;
  if(g.trip){
   const t=g.trip,route=trips[t.index];
-  const {x,y}=route.point(1-Math.abs(2*(t.end-g.at)/t.duration-1));
   body+=V.svg('0 0 1536 1024',V.path(route.d,'none','stroke="#fffbd0" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 16"'),'trail');
-  body+=`<span class="traveler" style="${where(x,y)}">${art(g.team[t.chief],52,'field')}</span>`;
  }
  zones.forEach(([x,y],i)=>{
   const levels=NF.stages.map((s,n)=>s[4]===i?n:-1).filter(n=>n>=0);
@@ -190,7 +173,7 @@ function paint(){
  $('game').classList.toggle('charged',active);
  $('game').classList.toggle('powered',!!NF.lv(g,'power'));
  if(atlas)renderAtlas();else cityLayer();
- Wild.paint();
+ Wild.paint();Crew.sync();
 }
 function mount(){
  $('game').insertAdjacentHTML('afterbegin',V.defs);

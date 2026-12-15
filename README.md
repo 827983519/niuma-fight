@@ -6,18 +6,18 @@
 
 这是一个本地运行的 macOS 城市养成游戏。真实工作转化为城市算力和施工加速。平时可以挂机建设，空下来可以沿路探索河谷，唤醒深圳地标挑战异兽。
 
-## 直接下载 · 1.0.0（构建 4）
+## 直接下载 · 1.1.0（构建 5）
 
 | 版本 | 安装方法 |
 | --- | --- |
-| [下载 macOS 通用版 · 20.5 MB](https://raw.githubusercontent.com/827983519/niuma-fight/e83999a9a201b764a07cf23a7083acc75f3932ab/NIUMA-FIGHT-1.0.0-4-macOS-universal.zip) | 支持 macOS 13 及以上的 Apple 芯片和 Intel Mac。解压后将 `NIUMA FIGHT.app` 拖入「应用程序」，打开即可连接本机 Agent。 |
-| [下载浏览器试玩版 · 18.2 MB](https://raw.githubusercontent.com/827983519/niuma-fight/e83999a9a201b764a07cf23a7083acc75f3932ab/NIUMA-FIGHT-1.0.0-4-browser-demo.zip) | Windows、macOS 等系统可用。解压整个文件夹，用 Chrome 或 Edge 打开 `index.html`。任务和 Token 均为模拟数据。 |
+| [下载 macOS 通用版 · 20.5 MB](https://raw.githubusercontent.com/827983519/niuma-fight/bf1b16323416e6b97f0374e18290d6487bae6ee0/NIUMA-FIGHT-1.1.0-5-macOS-universal.zip) | 支持 macOS 13 及以上的 Apple 芯片和 Intel Mac。解压后将 `NIUMA FIGHT.app` 拖入「应用程序」，打开即可连接本机 Agent。 |
+| [下载浏览器试玩版 · 18.2 MB](https://raw.githubusercontent.com/827983519/niuma-fight/bf1b16323416e6b97f0374e18290d6487bae6ee0/NIUMA-FIGHT-1.1.0-5-browser-demo.zip) | Windows、macOS 等系统可用。解压整个文件夹，用 Chrome 或 Edge 打开 `index.html`。任务和 Token 均为模拟数据。 |
 
 Mac 版使用本地签名，未经 Apple 公证。若首次打开时提示无法验证开发者，请先确认下载来源，再参照 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。存档保存在各自的设备上。
 
-[查看 SHA-256 校验值](https://github.com/827983519/niuma-fight/blob/e83999a9a201b764a07cf23a7083acc75f3932ab/SHA256SUMS) · [查看全部安装包](https://github.com/827983519/niuma-fight/tree/downloads)
+[查看 SHA-256 校验值](https://github.com/827983519/niuma-fight/blob/bf1b16323416e6b97f0374e18290d6487bae6ee0/SHA256SUMS) · [查看全部安装包](https://github.com/827983519/niuma-fight/tree/downloads)
 
-![深圳 · 环城墙与异兽潮倒计时（模拟试玩）](docs/preview.png)
+![深圳 · Codex 和 Gemini 在城外采集（模拟试玩）](docs/preview.png)
 
 ## 从源码构建 Mac 应用（可选）
 
@@ -29,6 +29,17 @@ open "../NIUMA FIGHT.app"
 ```
 
 直接打开 [Web/index.html](Web/index.html) 也能试玩，浏览器使用独立存档和明确标注的模拟任务。打开 Mac 应用才能看到本机实况。两者都不需要模型密钥。
+
+## 派将领出城
+
+点街上的 **Codex**，在「城外采集」选择林场或矿场。也可以点地图上的木料堆、矿石堆，从九位将领中选人。两处可以同时开工，每人一次只能去一个地方。
+
+| 地点 | 往返时间 | 一趟收入 | 出发时对应 Agent 在运行 |
+| --- | --- | --- | --- |
+| 城南林场 | 36 秒 | 10 建材 | 15 建材 |
+| 东郊矿场 | 42 秒 | 12 金币、4 建材 | 18 金币、6 建材 |
+
+沿着地图上的虚线可以看到将领背包出城、弯腰采集、抱箱回城。回城时入库，每 10 趟获得 1 经验。点采集点可开启连续采集，每趟独立计算加成。提前召回会空手返回。采集不消耗算力，也不需要开启本机 Agent。长途远征需要另派一位空闲的主将。
 
 ## 穿越第一天
 
@@ -43,7 +54,7 @@ open "../NIUMA FIGHT.app"
 
 ## 工作如何影响城市
 
-- **任务与将领**。左下角显示当前工作，点击可看本地主任务、子助手、可见窗口和最近活动。运行中的每个会话增加 15% 施工速度，最多计 4 个。窗口只展示数量。点「将领」可以任命主将、改名、更换形象、服装和徽章。点地图上的工作头像可直接查看这次任务的用量和活动。九位将领有不同加成，会随真实出勤、收工、用量与游戏行动成长。
+- **任务与将领**。左下角显示当前工作，点击可看本地主任务、子助手、可见窗口和最近活动。运行中的每个会话增加 15% 施工速度，最多计 4 个。窗口只展示数量。点「将领」可以任命主将、改名、更换形象、服装和徽章。同一个 Agent 在地图上只出现一次，点击人物可分别查看主任务和子助手的用量。绿色圆点表示工作中，橙色圆点表示等你确认。想找其他人，可点「将领 → 在主城查看人物」。九位将领有不同加成，会随真实出勤、收工、用量与游戏行动成长。
 - **算力**。每累计 10,000 个能从本机记录确认的 Token，核心生成 1 点算力，余数保留。首次连接计入当天可读记录。右上方的蓝条显示下一点算力的积累进度。点城内三角形的「AI 核心」查看来源和用量。1 点抵 15 秒标准工时，10 点使生产和建造速度翻倍 10 分钟，2 点可提前使用觉醒技。
 - **运行边界**。鹏城 AI 使用本地游戏规则提供建议、托管施工。游戏不会调用模型、代发消息、确认真实任务或购买额度。即使没有任何本机记录，城市也持续生产。
 
@@ -76,6 +87,6 @@ Codex 之外的来源按当天的会话合并。没有结束信号的记录可�
 
 - 游戏运行时无需联网。界面可显示项目文件夹名、文件名和最近一条 Codex 公开进度。游戏存档只保留游戏状态、将领信息、去重标识与计量值，不保存对话正文、工具输出或项目名。
 - Mac 使用单独的偏好域 `local.niuma.fight` 和存档键 `riftGame`。旧版存档保持原样。浏览器使用 `niuma.rift.2`。可选的本地事件接入使用 `~/Library/Application Support/Niuma/Activity`。更换应用路径后，请检查已有 Hooks 命令路径。
-- `Tests/run.sh` 用 Node.js、Python 3 和临时模拟记录验证城市规则、十关、九种来源、重复事件、等待状态和重启恢复。
+- `Tests/run.sh` 用 Node.js、Python 3 和临时模拟记录验证城市规则、十关、九种来源、采集派遣、重复事件、等待状态和重启恢复。
 - `Tests/run.sh --ui` 另需 Playwright 和 Chrome。可用 `PLAYWRIGHT_DIR` 指向 playwright 包目录，`CHROME` 指定可执行文件，`PREVIEW_DIR` 指定模拟试玩截图目录。脚本还会构建临时测试应用，验证本机记录、窗口、菜单栏和页面通信，不写入正式存档。
 - 设计细节见 [玩法方案](docs/PLAN.md) 和 [美术记录](docs/ART.md)。

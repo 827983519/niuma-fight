@@ -32,6 +32,57 @@ const stages=[
  ['永冻王座','极地冰龙',3710,149,4],['裂隙之巅','赤曜古龙',4420,170,5]
 ];
 const journeys=[['风车村往返',10,110,90],['巨蕈林寻路',30,370,280],['石门遗迹调查',120,1580,1180],['雪谷勘察',480,6700,5100]];
+// Short trips run independently of the regional expedition. A provider has one
+// physical character, even with several concurrent sessions and child tasks.
+const camps=[
+ {name:'城南林场',tag:'林场',job:'收集木料',duration:36000,gold:0,mat:10},
+ {name:'东郊矿场',tag:'矿场',job:'分拣矿石',duration:42000,gold:12,mat:4}
+];
+const travel=12000;
+const posted=(g,who)=>g.gathers.find(t=>t.who===who);
+const atCamp=(g,site)=>g.gathers.find(t=>t.site===site);
+const away=(g,who)=>g.trip?.chief===who||!!posted(g,who);
+function supply(g,who,site){
+ const active=g.until>g.at&&!!(g.running&(1<<who)),rate=active?1.5:1;
+ const {gold,mat}=camps[site];
+ return {active,gold:gold*rate,mat:mat*rate};
+}
+function gather(g,who,site,origin){
+ if(!Number.isInteger(who)||!g.team[who]||!Number.isInteger(site)||!camps[site]||away(g,who)||atCamp(g,site))return false;
+ const c=camps[site];
+ g.gathers.push({who,site,origin,end:g.at+c.duration,repeat:false,...supply(g,who,site)});
+ note(g,providers[who]+' · '+g.team[who].name+' 前往'+c.name);
+ return true;
+}
+// Position, carried cargo and payment are derived from a single return time.
+// Returning early retraces the part of the road already travelled.
+function leg(t,now){
+ const remaining=Math.max(0,t.end-now),elapsed=camps[t.site].duration-remaining;
+ if(t.recall||remaining<=travel)return {phase:'back',p:Math.min(1,remaining/travel),loaded:!t.recall};
+ if(elapsed<travel)return {phase:'out',p:Math.max(0,elapsed/travel)};
+ return {phase:'collect',p:1};
+}
+function recall(g,who){
+ const t=posted(g,who);
+ if(!t||t.recall||leg(t,g.at).phase==='back')return false;
+ t.end=g.at+Math.max(1,Math.round(leg(t,g.at).p*travel));
+ t.recall=true;t.repeat=false;
+ return true;
+}
+function deliver(g,t){
+ const p=g.team[t.who],c=camps[t.site],title=providers[t.who]+' · '+p.name;
+ if(t.recall)note(g,title+' 已从'+c.name+'召回，未领取物资');
+ else{
+  g.gold+=t.gold;g.mat+=t.mat;p.loads=(p.loads||0)+1;
+  note(g,title+' 从'+c.name+'交货 · '+(t.gold?'+'+t.gold+' 金币 / ':'')+'+'+t.mat+' 建材');
+  if(t.repeat){
+   t.end+=c.duration;
+   Object.assign(t,supply(g,t.who,t.site));
+   return;
+  }
+ }
+ g.gathers.splice(g.gathers.indexOf(t),1);
+}
 const initialCrew=()=>providers.map((src,i)=>({
  name:['阿码','双双','老柯','阿田','小夏','芳姐','阿诚','小陆','阿本'][i],
  face:['lin','yu','bo','mei','xia','fang','lin','xia','yu'][i],
@@ -42,7 +93,7 @@ const initialCrew=()=>providers.map((src,i)=>({
 function fresh(now=Date.now()){
  return {version:2,created:now,at:now,gold:880,mat:635,total:0,spent:0,paid:{},
   levels:{home:1,tower:1,wheel:1,civic:1},plots:['tower','wheel','civic','home','','','','','','','',''],
-  jobs:[],team:initialCrew(),chief:0,driver:0,stage:0,trip:null,rounds:0,
+  jobs:[],team:initialCrew(),chief:0,driver:0,stage:0,trip:null,rounds:0,gathers:[],running:0,
   fight:null,report:null,auto:false,over:0,workers:0,until:0,storm:0,storms:0,
   history:[[now,'深圳出现在白石河谷。市区的公路尽头接上了一条通往风车村的土路。外部电网与物流中断。']]};
 }
@@ -55,13 +106,20 @@ function restore(raw,now=Date.now()){
    d.jobs.some(j=>!catalog[j.kind]||!Number.isFinite(j.left)||j.left<=0)||
    d.trip&&(!Number.isSafeInteger(d.trip.end)||!Number.isFinite(d.trip.duration)||d.trip.duration<=0)||
    ![d.gold,d.mat,d.total,d.spent,d.stage,d.storm].every(Number.isFinite))throw Error('save');
+ d.gathers??=[];
+ d.running??=0;
+ if(!Array.isArray(d.gathers)||d.gathers.length>camps.length||d.gathers.some(t=>
+  !Number.isInteger(t?.who)||!d.team[t.who]||!Number.isInteger(t.site)||!camps[t.site]||
+  !Number.isSafeInteger(t.end)||t.end<=d.at||t.end-d.at>camps[t.site].duration||
+  !Number.isFinite(t.gold)||!Number.isFinite(t.mat)||t.who===d.trip?.chief||
+  posted(d,t.who)!==t||atCamp(d,t.site)!==t))throw Error('gathers');
  // Update legacy city reports only. Keep player names and local activity intact.
  for(const item of d.history)if(typeof item?.[1]==='string')item[1]=item[1].replaceAll('上川社区','住宅小区').replaceAll('上川','深圳');
  if(d.fight&&stages[d.fight.index])d.fight.name=stages[d.fight.index][1];
  return d;
 }
 const lv=(g,k)=>g.levels[k]||0;
-const xp=p=>3*(p.shifts+p.done)+Math.floor(p.tokens/50000)+p.runs*2;
+const xp=p=>3*(p.shifts+p.done)+Math.floor(p.tokens/50000)+p.runs*2+Math.floor((p.loads||0)/10);
 const rank=p=>Math.min(30,1+Math.floor(Math.sqrt(xp(p)/6)));
 const compute=g=>Math.floor(g.total/UNIT)-g.spent;
 const online=g=>lifelines.every(k=>lv(g,k)>0);
@@ -75,7 +133,7 @@ function latest(feed){
 }
 // High-water marks are per client/session/turn. Never persist project, prompt or event text.
 function receive(g,feed){
- if(!feed.ok){g.workers=0;g.until=0;return {changed:false,delta:0,gain:0}}
+ if(!feed.ok){g.running=0;g.workers=0;g.until=0;return {changed:false,delta:0,gain:0}}
  const before=compute(g),total=g.total;
  let changed=false;
  for(const t of feed.turns){
@@ -93,7 +151,9 @@ function receive(g,feed){
   g.paid[key]=[next,feed.now,bits];changed=true;
  }
  if(changed)for(const [k,v] of Object.entries(g.paid))if(v[1]<feed.day-3*86400)delete g.paid[k];
- g.workers=latest(feed).filter(t=>t.state==='running').length;
+ const active=latest(feed).filter(t=>t.state==='running'&&source(t)>=0);
+ g.workers=active.length;
+ g.running=active.reduce((mask,t)=>mask|(1<<source(t)),0);
  g.until=g.at+75000;
  return {changed,delta:g.total-total,gain:compute(g)-before};
 }
@@ -188,7 +248,7 @@ function advice(g){
  return ['atlas',g.stage===10?'收到上海浦东的回信':'下一站 · '+stages[g.stage][0]];
 }
 function journey(g,index,repeat){
- if(!online(g)||g.trip||!journeys[index])return false;
+ if(!online(g)||g.trip||posted(g,g.chief)||!journeys[index])return false;
  const [,minutes,gold,mat]=journeys[index];
  const scale=(1+g.stage*.08+lv(g,'mall')*.05)*(g.chief===1?1.25:1);
  const duration=minutes*MIN*(g.chief===7?.8:1);
@@ -203,15 +263,17 @@ function advance(g,now){
  if(now-g.at>MAX_IDLE){
   const gap=now-g.at-MAX_IDLE;
   if(g.trip)g.trip.end+=gap;
+  for(const t of g.gathers)t.end+=gap;
   if(g.storm)g.storm+=gap;
   if(g.over>g.at)g.over+=gap;
-  if(g.until>g.at)g.until+=gap;
+  g.until=0;g.workers=0;g.running=0;
   g.at+=gap;dirty=true;
  }
  while(g.at<now){
   if(governor(g))dirty=true;
   const s=stats(g);
   let end=Math.min(now,g.trip?.end||Infinity,g.storm||Infinity);
+  for(const t of g.gathers)end=Math.min(end,t.end);
   if(g.over>g.at)end=Math.min(end,g.over);
   if(g.until>g.at)end=Math.min(end,g.until);
   for(const j of g.jobs)end=Math.min(end,g.at+Math.ceil(j.left/s.speed));
@@ -222,6 +284,7 @@ function advance(g,now){
    j.left-=dt*s.speed;
    if(j.left<=.001){finish(g,j);dirty=true}
   }
+  for(const t of [...g.gathers])if(t.end<=g.at){deliver(g,t);dirty=true}
   if(g.trip&&g.at>=g.trip.end){
    const t=g.trip;
    g.gold+=t.gold;g.mat+=t.mat;g.team[t.chief].runs++;g.rounds++;
@@ -283,6 +346,6 @@ function turn(g){
 }
 return {providers,roles,traits,UNIT,MIN,MAX_IDLE,catalog,districts,lifelines,landmarks,skills,stages,journeys,fresh,restore,initialCrew,
  lv,xp,rank,compute,online,source,note,latest,receive,stats,price,job,pending,openPlot,empty,blocked,build,accelCost,accelerate,
- overclock,governor,advice,journey,advance,begin,burst,turn};
+ overclock,governor,advice,journey,camps,posted,atCamp,away,supply,gather,leg,recall,advance,begin,burst,turn};
 })();
 if(typeof module!=='undefined')module.exports=NF;

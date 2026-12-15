@@ -31,6 +31,13 @@ function drawPanel(reset=false){
  const focus=body.contains(document.activeElement)?document.activeElement.dataset.do:null;
  html($('heading'),title);
  html(body,content);
+ const preview=body.querySelector('.figure');
+ if(preview){
+  const who=page==='camp'?NF.atCamp(g,Number(arg))?.who:Number(arg);
+  const t=NF.posted(g,who),leg=t&&NF.leg(t,g.at);
+  const pose=page==='dress'?'idle':leg?.loaded?'carry':leg?.phase==='collect'?'collect':NF.away(g,who)?'travel':'idle';
+  Figure.draw(preview,page==='dress'?draft:g.team[who],pose,.75,false,t?.site);
+ }
  $('back').hidden=stack.length<2;
  if(!panel.open)panel.showModal();
  if(!reset&&focus)Array.from(body.querySelectorAll('button')).find(b=>b.dataset.do===focus)?.focus({preventScroll:true});
@@ -45,6 +52,7 @@ function openPanel(page,arg='',extra=''){
 function closePanel(){
  stack=[];
  if(panel.open)panel.close();
+ Crew.animate();
  if(panel.contains($('toast')))$('game').append($('toast'));
 }
 function back(){stack.pop();if(stack.length)drawPanel(true);else closePanel()}
@@ -59,9 +67,18 @@ function refresh(){
  if(!g.fight)paint();
  if(panel.open&&stack.at(-1)?.[0]!=='dress')drawPanel();
 }
+function advanceCity(){
+ const before=g.gathers.map(t=>({...t}));
+ const changed=NF.advance(g,Date.now());
+ if(!asleep&&!document.hidden&&!panel.open&&!g.fight&&!g.report){
+  const deliveries=before.filter(t=>!t.recall&&t.end<=g.at);
+  if(deliveries.length)say(deliveries.map(t=>NF.providers[t.who]+' 回城  '+(t.gold?'+'+t.gold+' 金币  ':'')+'+'+t.mat+' 建材').join(' · '));
+ }
+ return changed;
+}
 function tick(){
  if(!ready)return;
- if(NF.advance(g,Date.now()))save();
+ if(advanceCity())save();
  refresh();
 }
 function wake(){
@@ -69,7 +86,7 @@ function wake(){
  const paused=asleep||document.hidden;
  document.body.classList.toggle('sleep',paused);
  if(!ready)return;
- if(!paused){tick();clockTimer=setInterval(tick,1000)}
+ if(!paused){tick();clockTimer=setInterval(tick,1000)}else Crew.animate();
  scheduleTurn();
 }
 window.addEventListener('pagehide',save);
@@ -87,7 +104,7 @@ window.startNative=(raw,mini)=>{
 };
 window.receive=data=>{
  if(!ready)return;
- const dirty=NF.advance(g,Date.now());
+ const dirty=advanceCity();
  feed=data;
  threads=data.ok?NF.latest(feed):[];
  const r=NF.receive(g,feed);
@@ -137,7 +154,7 @@ function drawBattle(){
 function dispatch(action){
  if(!ready||!action)return;
  const [cmd,a='',b='']=action.split(':'),i=Number(a);
- if(NF.advance(g,Date.now()))save();
+ if(advanceCity())save();
  switch(cmd){
  case 'close':closePanel();return;
  case 'back':back();return;
@@ -164,6 +181,23 @@ function dispatch(action){
   if(NF.accelerate(g,a)){NF.governor(g);closePanel();say(NF.catalog[a][0]+' 已完工')}
   break;
  case 'over':if(NF.overclock(g))say('全城超频已启动');break;
+ case 'locate':
+  Crew.show(i);closePanel();mapMode(g.trip?.chief===i);return;
+ case 'collect':{
+  const site=Number(b);
+  if(!NF.gather(g,i,site,Crew.origin(i))){say('将领或采集点正在忙');break}
+  Crew.show(i);closePanel();if(atlas)mapMode(false);else homeMap();
+  say(NF.providers[i]+' · '+g.team[i].name+' 出城前往'+NF.camps[site].name);
+  break;
+ }
+ case 'autoGather':{
+  const t=NF.posted(g,i);
+  if(t&&!t.recall)t.repeat=!t.repeat;
+  break;
+ }
+ case 'recall':
+  if(NF.recall(g,i)){closePanel();mapMode(false);say(g.team[i].name+' 正原路返回，本次不带物资')}
+  break;
  case 'send':if(NF.journey(g,i,false)){closePanel();say(NF.journeys[i][0]+' 出发')};break;
  case 'repeat':if(g.trip)g.trip.repeat=!g.trip.repeat;break;
  case 'cancelTrip':if(g.trip){g.trip=null;NF.note(g,'远征队已提前返回，本轮没有收益')}break;
