@@ -110,6 +110,55 @@ const screenshot=async(p,name)=>{
  assert.equal(await idle.evaluate(()=>saved===JSON.stringify(g)),true);
  await idle.evaluate(()=>{enter(false);dispatch('orders')});
  await screenshot(idle,'orders');
+ await idle.evaluate(()=>dispatch('close'));
+ await idle.clock.fastForward(1200);
+ await screenshot(idle,'night');
+ await idle.locator('#mail').click();
+ await screenshot(idle,'inbox');
+ await idle.locator('[data-act="reply:1:1"]').click();
+ assert.equal(await idle.evaluate(()=>g.city.rep),3);
+ await idle.clock.fastForward(125000);
+ await idle.locator('#mail').click();
+ await idle.locator('[data-act="reply:2:1"]').click();
+ await idle.locator('#mail').click();
+ await idle.locator('[data-act=contract]').click();
+ assert.equal(await idle.evaluate(()=>g.city.contract),true);
+ await idle.locator('[data-act=close]').click();
+ await idle.evaluate(f=>{
+  f.turns[0].state='done';f.turns[0].tokens=1150000;
+  receive(f);receive(f);
+ },payload);
+ await idle.locator('#nav [data-act=partners]').click();
+ await idle.locator('[data-act="career:0"]').click();
+ await idle.locator('[data-act="appoint:0"]').click();
+ await idle.locator('[data-act="train:1"]').click();
+ await idle.locator('[data-act="bloom:0"]').click();
+ assert.deepEqual(await idle.evaluate(()=>[g.crew[0].hat,g.lead,yieldPer(g),g.careers[0].done]),[6,0,14,1]);
+ await screenshot(idle,'career');
+ await idle.locator('[data-act="dress:0"]').click();
+ await idle.locator('[data-act="wear"]').click();
+ await idle.locator('#location').click();
+ await screenshot(idle,'news');
+ assert.match(await idle.locator('#contents').innerText(),/收工 1 次/);
+ await idle.locator('[data-act=close]').click();
+ await idle.evaluate(()=>{startNative(saved,false);window.setSleeping(true)});
+ assert(await idle.evaluate(()=>ambient.every(a=>a.playState==='paused')));
+ assert.deepEqual(await idle.evaluate(()=>[g.city.rep,g.city.contract,g.crew[0].hat,g.lead,g.careers[0].track]),[6,true,6,0,1]);
+ await idle.evaluate(()=>{window.setSleeping(false);paintStreet({...cityTime(),light:'day',weather:'阵雨',rush:true,busy:true})});
+ assert.equal(await idle.locator('.pedestrian').count(),6);
+ assert(await idle.locator('#rain').isVisible());
+ await idle.evaluate(()=>show('inbox'));
+ assert(await idle.evaluate(()=>ambient.every(a=>a.playState==='paused')));
+ await idle.evaluate(()=>dispatch('close'));
+ for(const width of [390,432,795,810,1080]){
+  await idle.setViewportSize({width,height:width<=432?455:700});
+  await idle.evaluate(()=>{g.cash=1234567;g.stock=23456;update()});
+  assert(await idle.evaluate(()=>['mail','location','wallet','service','nav'].every(id=>{
+   const el=document.getElementById(id),r=el.getBoundingClientRect();
+   return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1&&
+    el.contains(document.elementFromPoint(r.left+5,r.top+r.height/2));
+  })),width+' game controls');
+ }
  assert.deepEqual(errs,[]);
  console.log('PASS · 12 map markers, pan & zoom, compact window, hiring, timed orders, pause & sleep, branch, wardrobe, save/reload, native reconnect');
  }finally{await browser.close()}

@@ -6,23 +6,27 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>牛马开饭 · 上川</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="street.css">
 </head>
 <body>
 <div id="game">
  <div id="viewport" aria-label="深圳宝安，可拖动和缩放">
   <div id="scene"><img id="back" alt="深圳宝安 · 从上川到海湾" draggable="false" src="shangchuan.png">
    <img id="interior" alt="上川店后厨" draggable="false" src="kitchen.png" hidden>
+   <div id="lighting" aria-hidden="true"></div>
+   <div id="passers" aria-hidden="true"></div>
    <div id="actors"></div><div id="pins"></div>
   </div>
  </div>
  <header>
   <button id="location" class="card" data-act="location"></button>
-  <div class="spacer"></div>
+  <button id="mail" class="card" data-act="inbox" aria-label="街坊来信"></button>
   <button id="wallet" class="card" data-act="ledger"></button>
   <button id="resize" class="card square" data-act="size"></button>
   <button class="card square" data-act="help" title="玩法与数据" aria-label="玩法与数据">?</button>
  </header>
  <button id="service" class="card" data-act="orders"></button>
+ <div id="rain" aria-hidden="true"></div>
  <button id="mode" data-act="help" hidden></button>
  <aside id="zoom" class="card">
   <button data-act="overview" title="查看全图">全图</button>
@@ -44,8 +48,10 @@
  <article id="contents"></article></dialog>
 </div>
 <script src="business.js"></script>
+<script src="city.js"></script>
 <script src="art.js"></script>
 <script src="scene.js"></script>
+<script src="street.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

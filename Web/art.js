@@ -81,6 +81,12 @@ function human(el,a,pose='normal'){
   for(const x of [29,67]){oval(x,19,12,12,'#fff7dc');oval(x,19,8,8,'#fcbd43');oval(x,19,5,5,line);oval(x-1,17,2,2,ivory,null)}
   oval(48,10,6,6,amber);oval(48,23,9,5,'#ffba33')
  }
+ if(hat===6){
+  path('M15 30Q16 5 48 6Q78 4 81 30Q47 22 15 30Z',top);
+  path('M12 30Q31 19 74 25Q88 28 77 34Q44 30 20 35Z',ivory);
+  for(let i=0;i<5;i++)oval(66+Math.cos(i*1.256)*6,19+Math.sin(i*1.256)*6,5,5,'#f37fa1','#ab426c');
+  oval(66,19,4,4,amber,'#993758');
+ }
  if(hat===5){
   path('M16 27Q17 5 47 6Q76 4 80 27Z',top);
   box(23,23,62,8,4,top);oval(48,15,5,5,ivory,null)
@@ -90,6 +96,18 @@ function human(el,a,pose='normal'){
   for(const x of [33,47,61])oval(x,71,9,5,x===61?'#70ac50':'#b15528');
   box(22,73,52,4,2,'#e46344');oval(48,81,3,3,'#d94526',null);
   oval(27,79,6,5,tone);oval(69,79,6,5,tone)
+ }
+ if(pose==='ride'){
+  // Helmet and electric delivery scooter, facing right.
+  path('M14 32Q12 3 46 3Q78 3 81 31L71 30Q50 16 23 36Z','#f4aa31');
+  path('M43 4L53 4L62 26L51 25Z',ivory,null);
+  path('M59 28Q75 23 87 32L76 35Z','#ffeec0');
+  for(const x of [20,77]){oval(x,85,9,9,line);oval(x,85,4,4,ivory,null)}
+  box(2,53,24,23,4,'#269a82');box(4,58,20,5,1,ivory,null);
+  path('M7 80Q7 70 24 70H44L54 80H61L67 61L77 65L84 80L63 87H42L32 80Z','#49b699');
+  path('M77 74L72 58H60',null,line);
+  oval(77,62,6,5,'#ffe28e');oval(62,64,6,5,tone);box(38,71,15,16,5,'#365776');
+  box(38,81,20,7,3,ivory);
  }
 }
 function icon(el,k){
@@ -121,6 +139,15 @@ function icon(el,k){
   if(k==='park'){r(10,14,4,9,ink);o(12,11,10,7,ink);o(12,8,7,7,ink);o(12,11,9,6,'#359261');o(12,8,6,6,'#87c653');r(7,5,4,2,'#d8ed7b')}
   else{for(const x of [6,12,18]){o(x,10,5,6,ink);o(x,10,4,5,x===6?red:x===12?amber:mint);r(x-1,2,3,4,'#48864b')}
    frame(3,12,18,10,'#ce8445');r(1,11,22,4,ink);r(2,12,20,2,'#f7c067');r(5,17,14,1,'#985531');}
+ }else if(k==='letter'){
+  frame(1,4,22,16,'#ffce7f');shape('M2 5H22L12 14Z',ivory);
+  o(12,14,3,3,'#d65c43');o(12,14,1.4,1.4,ivory);
+ }else if(k==='moon'){
+  shape('M13 2A10 10 0 1 0 22 15Q10 18 13 2Z','#ffc556','#cf883a');
+  shape('M19 3L20 6L23 7L20 8L19 11L18 8L15 7L18 6Z','#6494ad',null);
+ }else if(k==='rain'||k==='cloud'){
+  shape('M5 16C0 16 0 8 6 8C8 1 16 2 17 8C24 8 24 16 19 16Z','#d4e9eb','#608496');
+  if(k==='rain')for(const x of [7,13,19])l(x,18,x-2,21,'#409dc3',2);
  }else if(k==='sun'){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;l(11+Math.sin(a)*8,11+Math.cos(a)*8,11+Math.sin(a)*10,11+Math.cos(a)*10,'#ec8626',2)}
   o(12,12,6,6,'#ec8626');o(12,12,5,5,'#ffd052');r(9,9,3,2,white);

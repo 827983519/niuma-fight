@@ -37,13 +37,50 @@ const defaultCrew=()=>sources.map((source,i)=>({
 }));
 const gear=[
  {name:'素色',cost:0},{name:'圆眼镜',cost:0},{name:'星星',cost:0},
- {name:'厨师帽',cost:180},{name:'醒狮帽',cost:680},{name:'棒球帽',cost:0}
+ {name:'厨师帽',cost:180},{name:'醒狮帽',cost:680},{name:'棒球帽',cost:0},{name:'簕杜鹃',unlock:3}
 ];
+const ownsHat=(g,i,h)=>gear[h].unlock?level(g.careers[i])>=gear[h].unlock:g.gear.includes(h);
 const colors=['#248777','#e06643','#4974a9','#965ba6','#de9b2c'];
+// A partner's career stays with the provider, independent of their appearance.
+const talents=[
+ ['后厨工程师','我把切配顺序又排了一遍，能再多做两碗。','pot','每锅多做',2,'份'],
+ ['创意策划','今天的团餐，盒盖上印一只摩天轮吧。','special','特别团餐每份多赚',4,'元'],
+ ['卤味行家','卤水留一勺，明早的第一锅才够香。','all','每份饭多赚',2,'元'],
+ ['骑手领班','上川站哪个口好停车，我最清楚。','metro','地铁单每份多赚',6,'元'],
+ ['配菜能手','加蛋还是加菜？我记得每位熟客的口味。','side','配对小菜每份多赚',4,'元'],
+ ['街坊熟客','附近几个档口都跟我订午饭。','street','自动街坊单多赚',5,'元'],
+ ['菜市买手','第一筐新鲜芥菜，我帮你留着。','market','市场团餐每份多赚',6,'元'],
+ ['跑街达人','我把全宝安的送餐路线画在本子上了。','outer','外围普通外送每份多赚',5,'元'],
+ ['堂食管家','店里再挪一张凳子，刚好坐得下一家人。','local','手动堂食每份多赚',6,'元']
+];
+const milestones=[0,6,24,100,500];
+const titles=['上川新人','熟练店员','金牌搭档','街坊名人','王牌掌柜'];
+const xp=p=>3*(p.shifts+p.done)+Math.floor(p.tokens/POT);
+const level=p=>milestones.filter(n=>xp(p)>=n).length;
+const strength=p=>1+Math.max(0,level(p)-3);
+function appoint(g,i){
+ if(!g.careers[i]?.shifts||g.lead===i)return false;
+ g.lead=i;return true;
+}
+function train(g,i,track){
+ const p=g.careers[i];
+ if(!p||level(p)<2||![1,2].includes(track)||p.track===track)return false;
+ p.track=track;return true;
+}
+function perk(g,key){
+ const p=g.careers[g.lead];
+ if(!p)return 0;
+ const trait=talents[g.lead];
+ const native=trait[2]===key?trait[4]*strength(p):0;
+ return native+(p.track===1&&key==='pot'?2:p.track===2&&key==='special'?3:0);
+}
+const sideBonus=g=>5+perk(g,'side');
 const fresh=(now=Date.now())=>({
  version:1,heat:0,cash:500,sold:0,stock:0,earn:0,auto:true,autoSold:0,
  staff:[],shops:[0],recipe:0,tickets:Array(SPECIAL+1).fill(0),paid:{},total:0,
  lastService:now,streetOrders:0,specials:0,
+ lead:-1,careers:sources.map(()=>({shifts:0,done:0,tokens:0,track:0})),
+ city:{serial:0,next:now,rep:0,letter:null,last:-1,contract:false,deliveries:0},
  potCount:0,crew:defaultCrew(),
  gear:[0,1,2,5],history:[],sign:'隆江猪脚饭',started:now
 });
@@ -52,6 +89,8 @@ function restoreGame(data,now=Date.now()){
  const defaults=fresh(now);
  // Existing stores start their first timed shift on upgrade, with no retroactive events.
  const g={...defaults,...data,tickets:defaults.tickets.map((_,i)=>data.tickets[i]??0)};
+ g.careers=defaults.careers.map((p,i)=>({...p,...data.careers?.[i]}));
+ g.city={...defaults.city,...data.city};
  g.crew=defaults.crew.map((v,i)=>faces[data.crew[i]?.face]?{...v,...data.crew[i]}:v);
  if(!g.gear.includes(5))g.gear.push(5);
  return g;
@@ -59,8 +98,8 @@ function restoreGame(data,now=Date.now()){
 function note(g,msg){
  g.history.unshift([Date.now(),msg]); g.history.length=Math.min(g.history.length,28);
 }
-const yieldPer=g=>10+(g.staff.includes(0)?2:0)+(g.shops.includes(1)?3:0);
-const bonus=g=>menu[g.recipe].margin+(g.shops.includes(2)?5:0);
+const yieldPer=g=>10+(g.staff.includes(0)?2:0)+(g.shops.includes(1)?3:0)+perk(g,'pot');
+const bonus=g=>menu[g.recipe].margin+(g.shops.includes(2)?5:0)+perk(g,'all');
 const automatic=g=>g.auto&&g.staff.includes(1);
 const specialStop=g=>3+g.tickets[SPECIAL]%districts.length;
 function ticket(g,idx){
@@ -68,7 +107,8 @@ function ticket(g,idx){
  const special=idx===SPECIAL,destination=special?specialStop(g):idx;
  const place=districts[destination-3];
  const count=special?4:place?6+(idx+seq)%5:[3+seq%3,6+(seq*3)%5,5+seq%4+(driver?4:0)][idx];
- const unit=(special?28:place?19:[20,16,18+(driver?3:0)][idx])+bonus(g);
+ const skill=special?'special':place?'outer':['local','market','metro'][idx];
+ const unit=(special?28:place?19:[20,16,18+(driver?3:0)][idx])+bonus(g)+perk(g,skill);
  const names=[['街坊堂食','楼下邻里','熟客拼桌'],['菜档团餐','市场午饭','果摊拼单'],['地铁自提','上川站团单','打包外卖']];
  const extra=['卤蛋','酸菜','青菜'][(seq+idx)%3];
  const name=special?place.event:place?place.order:names[idx][seq%3];
@@ -82,7 +122,7 @@ function complete(g,idx,seq,extra,auto=false){
  if(idx===SPECIAL&&!g.specials)return 0;
  const t=ticket(g,idx);
  if(seq!==t.seq || g.stock<t.count)return 0;
- const money=t.value+(extra===t.extra?5*t.count:0);
+ const money=t.value+(extra===t.extra?sideBonus(g)*t.count:0);
  g.tickets[idx]++;
  if(idx===SPECIAL)g.specials--;
  sale(g,t.count,money,auto);
@@ -97,28 +137,35 @@ function service(g,now,held=-1){
  g.lastService+=elapsed*SERVICE_MS;
  const reserve=held<0?0:ticket(g,held).count;
  const before=g.earn;
- let events=0,destination=0,name='';
+ let events=0,destination=0,name='',bulk=0;
  for(let i=0;i<steps;i++){
    g.stock+=2;
    if(!g.auto)continue;
-   sale(g,1,12+bonus(g),true);
+   sale(g,1,12+bonus(g)+perk(g,'street'),true);
    g.streetOrders++;
-   if(!g.specials||held===SPECIAL)continue;
-   const t=ticket(g,SPECIAL);
-   if(g.stock-reserve<t.count)continue;
-   complete(g,SPECIAL,t.seq,'',true);
-   events++;destination=t.destination;name=t.name;
+   if(g.specials&&held!==SPECIAL){
+     const t=ticket(g,SPECIAL);
+     if(g.stock-reserve>=t.count){
+       complete(g,SPECIAL,t.seq,'',true);
+       events++;destination=t.destination;name=t.name;
+     }
+   }
+   // A standing contract only draws on surplus stock. Leave ten meals for walk-ins.
+   if(g.city.contract&&g.stock-reserve>=20){
+     sale(g,10,10*(15+bonus(g)),true);
+     bulk++;g.city.deliveries++;destination=destination||6;
+   }
  }
  const income=g.earn-before;
  const label=steps===1?['街坊打包','隔壁小卖部','楼上邻居'][g.streetOrders%3]:'街坊 '+steps+' 单';
- const msg=g.auto?label+(events?' · '+(events===1?name:events+' 单团餐'):'')+'　+¥'+income:'日常备餐 · '+steps*2+' 份';
+ const msg=g.auto?label+(events?' · '+(events===1?name:events+' 单团餐'):'')+(bulk?' · 供餐 '+bulk*10+' 份':'')+'　+¥'+income:'日常备餐 · '+steps*2+' 份';
  note(g,msg);
  return {steps,events,destination,income,msg};
 }
 function buy(g,type,i){
  const catalog={staff,shops:branches,gear,recipe:menu}[type];
  const item=catalog?.[i];
- if(!item)return false;
+ if(!item||item.unlock)return false;
  const cost=item.cost??item.price;
  if(g.cash<cost || (type==='recipe'?i!==g.recipe+1:g[type].includes(i)))return false;
  g.cash-=cost;
@@ -128,25 +175,36 @@ function buy(g,type,i){
 }
 // A higher cumulative total is a new delivery. Replays, old values, missing data
 // and overlapping polls cannot issue another reward for the same turn.
-function settle(g,feed){
+function settle(g,feed,now=Date.now()){
  if(!feed.ok)return {tokens:0,pots:0};
  let tokens=0;
  for(const t of feed.turns){
-   if(!Number.isSafeInteger(t.tokens)||t.tokens<0||!t.id||!t.thread)continue;
+   if(!t.id||!t.thread||t.source&&!sources.includes(t.source))continue;
+   const measured=Number.isSafeInteger(t.tokens)&&t.tokens>=0;
+   if(!measured&&(!statusName[t.state]||t.state==='unknown'))continue;
    const key=t.thread+'/'+t.id;
-   const last=g.paid[key]?.[0]||0;
-   if(t.tokens>last){
-     tokens+=t.tokens-last;
-     g.paid[key]=[t.tokens,feed.now];
-   }
+   // The third field records attendance and explicit completion independently.
+   const [last=0,,flags=0]=g.paid[key]||[];
+   const delta=measured?Math.max(0,t.tokens-last):0;
+   const bits=flags|1|(t.state==='done'?2:0);
+   if(!delta&&bits===flags)continue;
+   const p=g.careers[engine(t)];
+   if(!(flags&1))p.shifts++;
+   if((bits&2)&&!(flags&2))p.done++;
+   p.tokens+=delta;
+   tokens+=delta;
+   g.paid[key]=[last+delta,feed.now,bits];
  }
- if(!tokens)return {tokens,pots:0};
  // The reader returns today's turns and overnight work, never old completed history.
  for(const [k,v] of Object.entries(g.paid))if(v[1]<feed.day-3*86400)delete g.paid[k];
  g.total+=tokens;
  const pots=Math.floor((tokens+g.heat)/POT);
  g.heat=(tokens+g.heat)%POT;
  if(pots){
+   if(!g.city.letter&&g.city.next>now){
+     g.city.next=Math.min(g.city.next,Math.max(g.city.earliest||now,g.city.next-pots*30000));
+     g.city.boosted=true;
+   }
    g.potCount+=pots;g.specials+=pots;
    const portions=pots*yieldPer(g);
    const sold=automatic(g)?pots*5:0;
@@ -169,4 +227,4 @@ const running=t=>t.state==='running', pending=t=>t.state==='waiting';
 const engine=t=>Math.max(0,sources.indexOf(t?.source));
 const action=t=>t?.events?.at(-1);
 const statusName={running:'工作中',waiting:'等你确认',quiet:'状态待核实',done:'已完成',stopped:'已中断',failed:'未成功',unknown:'未知',recent:'最近有记录'};
-if(typeof module!=='undefined')module.exports={fresh,restoreGame,service,SERVICE_MS,MAX_STEPS,SPECIAL,settle,latest,buy,ticket,complete,yieldPer};
+if(typeof module!=='undefined')module.exports={fresh,restoreGame,service,SERVICE_MS,MAX_STEPS,SPECIAL,settle,latest,buy,ticket,complete,yieldPer,level,xp,appoint,train,perk};

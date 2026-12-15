@@ -11,6 +11,7 @@ function layout(){
  const w=view.clientWidth,h=view.clientHeight;
  const small=w<=795;
  $('game').classList.toggle('overview',full);
+ pauseStreet();
  factor=full?Math.min((w-24)/1536,(h-72)/1024):Math.max(w/1536,h/1024)*(shop?1:zoom);
  const sw=Math.round(1536*factor),sh=Math.round(1024*factor);
  if(full){dx=0;dy=24}
@@ -139,9 +140,9 @@ const pos=[0,5,10,6];
 let people=[],signature='',timer=0,paused=false;
 function peopleForMap(){
  const all=threads.filter(t=>running(t)||pending(t)||(t.state==='recent'&&feed.now-t.seen<120));
- if(!all.length)all.push(threads[0]||null);
+ if(!all.length)all.push(g.lead>=0?null:threads[0]||null);
  return all.slice(0,14).map((t,i)=>{
-  const job=action(t)?.stop??1, char=g.crew[engine(t)];
+  const job=action(t)?.stop??1, char=g.crew[!t&&g.lead>=0?g.lead:engine(t)];
   const idle=!t||(!running(t)&&!pending(t));
   return {id:t?.thread||'idle',i,char:t?.child?{...char,hat:3}:char,child:t?.child,
     dest:idle?5:pending(t)?6:pos[job],idle,job,ask:t&&pending(t)};
@@ -203,7 +204,7 @@ function paintScene(){
  const list=peopleForMap(), stamp=JSON.stringify([list,shop,g.staff,view.clientWidth,view.clientHeight]);
  if(stamp!==signature){signature=stamp;drawPeople(list)}
 }
-window.setSleeping=value=>{paused=value;document.body.classList.toggle('sleep',value);animate();tick()};
+window.setSleeping=value=>{paused=value;document.body.classList.toggle('sleep',value);animate();tick();pauseStreet()};
 document.addEventListener('visibilitychange',()=>window.setSleeping(document.hidden));
 
 // A delivery is dispatched by an actual sale. It never awards extra income.
@@ -211,9 +212,9 @@ function deliver(destination){
  if(reduce)return;
  if(shop)enter(false);
  const rider=document.createElement('div');
- rider.className='actor rider walking';
- rider.style.cssText='width:5%;pointer-events:none;z-index:40';
- rider.innerHTML='<span class="shadow"></span>'+art({...staff[2],hat:5,suit:2,color:1},48,'tray');
+ rider.className='actor rider';
+ rider.style.cssText='width:4.8%;pointer-events:none;z-index:40';
+ rider.innerHTML='<span class="shadow"></span>'+art({...staff[2],hat:0,suit:2,color:1},48,'ride');
  scene.append(rider);
  const west=[[705,575],[636,543],[572,503],[474,502],[414,520]];
  const east=[[837,558],[921,519],[1018,522],[1144,551]];
@@ -226,8 +227,10 @@ function deliver(destination){
    [...east,[1186,649],[1225,725],[1271,793]],
    [...west.slice(0,3),[488,411],[402,381],[375,320],[290,275]],
    [...west,[312,549],[281,637],[236,701]],
-   [...south,[545,830],[435,905],[354,913]]
+   [...south,[545,830],[435,905],[354,913]],
+   [[848,565],[910,508],[956,431],[1016,410]]
  ][destination];
+ if(stops.at(-1)[0]<stops[0][0])rider.querySelector('img').style.transform='scaleX(-1)';
  const trip=rider.animate(stops.map(([x,y])=>({left:x/15.36+'%',top:y/10.24+'%'})),
   {duration:g.staff.includes(2)?2400:3800,easing:'ease-in-out',fill:'forwards'});
  trip.onfinish=()=>rider.remove();
