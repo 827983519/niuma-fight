@@ -45,9 +45,19 @@ async function screenshot(p,name){
   assert.equal(await p.locator('.person-pin').count(),3);
   assert.equal(await p.locator('#skyGem stop').first().getAttribute('stop-color'),'#e0fffb');
   assert.equal(await p.evaluate(()=>NF.compute(g)),2);
+  await p.evaluate(async()=>{
+   for(const name of ['fortified','districts','landmarks','bestiary','people']){
+    const image=new Image();image.src=name+'.png';await image.decode();
+   }
+  });
+  assert.equal(await p.locator('.vacant:visible').count(),0);
+  assert.equal(await p.locator('#resources .charge i').evaluate(n=>n.style.width),'70.5%');
   await snap('initial');
+  await p.locator('.person-pin').first().click();
+  assert.match(await p.locator('#body').innerText(),/TOK/);
+  await close();
   assert.equal(await p.locator('#wild .roamer').count(),2);
-  await p.locator('#prowler').click();
+  await p.locator('#prowler').click();await snap('beasts');
   assert.match(await p.locator('#body').innerText(),/暮翼龙/);
   await close();
   await tap('station');
@@ -63,7 +73,7 @@ async function screenshot(p,name){
   await close();
   await tap('team');await tap('person:1');await tap('chief:1');await tap('dress:1');
   await p.fill('#nickname','小鹏');
-  await tap('pick:hat:4');await tap('pick:face:bo');await tap('wear:1');await close();
+  await tap('pick:hat:4');await tap('pick:face:bo');await snap('dress');await tap('wear:1');await close();
   await p.reload();
   assert.deepEqual(await p.evaluate(()=>[g.chief,g.team[1].name,g.team[1].hat,g.team[1].face,g.total]),[1,'小鹏',4,'bo',27050]);
   await tap('place:wall');await snap('wall');await tap('manage');await tap('buildNow:wall:4');
@@ -73,13 +83,16 @@ async function screenshot(p,name){
   await advance(65000);await snap('defense');
   assert.ok(await p.evaluate(()=>NF.online(g)&&!g.auto));
   assert.equal(await p.locator('.scout').count(),1);
-  assert.equal(await p.locator('.scout.west,.scout.watching').count(),0);
+  assert.equal(await p.locator('.scout:not(.west),.scout.watching').count(),0);
   assert.equal(await p.locator('.city-gate').count(),1);
+  assert.equal(await p.locator('#walls .wall-photo:visible').count(),1);
   const scout=await p.locator('.scout').boundingBox();
   await advance(15000);
   const near=await p.locator('.scout').boundingBox();
-  assert.equal(await p.locator('.scout.west,.scout.watching').count(),0);
-  assert.ok(near.x>scout.x&&near.y<scout.y);
+  assert.equal(await p.locator('.scout:not(.west),.scout.watching').count(),0);
+  const gate=await p.locator('.city-gate').boundingBox();
+  const distance=box=>Math.hypot(box.x+box.width/2-gate.x-gate.width/2,box.y+box.height/2-gate.y-gate.height/2);
+  assert.ok(distance(near)<distance(scout));
   await advance(15000);
   assert.equal(await p.locator('.scout').count(),0);
   assert.equal(await p.evaluate(()=>g.storms),1);
@@ -87,6 +100,7 @@ async function screenshot(p,name){
   await tap('plot:8');await tap('place:mill:8');await tap('buildNow:mill:8');
   await advance(40000);
   assert.equal(await p.evaluate(()=>g.plots[8]),'mill');
+  assert.equal(await p.locator('[data-do="place:mill"] .structure .photo:visible').count(),1);
   await tap('place:mill');await tap('buildNow:mill:7');await advance(110000);
   assert.equal(await p.evaluate(()=>g.levels.mill),2);
   await tap('village');await snap('village');
@@ -120,6 +134,8 @@ async function screenshot(p,name){
    }
   });
   await snap('rich');
+  assert.equal(await p.locator('#sites .structure .photo:visible').count(),9);
+  assert.equal(await p.locator('#sites .vacant:visible').count(),0);
   await tap('village');
   assert.match(await p.locator('#body').innerText(),/已通车/);
   await close();
@@ -132,6 +148,13 @@ async function screenshot(p,name){
    return x>=0&&x<innerWidth;
   }));
   assert.ok(visible);
+  for(const selector of ['.site.occupied','#brain','.person-pin','.gate','.station','.village','#prowler','#drake']){
+   const covered=await p.locator(selector).evaluateAll(nodes=>nodes.filter(n=>{
+    const r=n.getBoundingClientRect();
+    return !n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   }).map(n=>n.getAttribute('aria-label')||n.innerText));
+   assert.deepEqual(covered,[],selector+' covered: '+covered.join(', '));
+  }
   await tap('build');await close();await tap('village');await tap('atlas');await snap('small-map');
   await tap('stage:5');await tap('attune:3');
   await tap('fight:5');await snap('mini-fight');

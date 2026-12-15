@@ -2,58 +2,50 @@
 // Road positions come from the same simulation clock as the next incursion.
 // The board only updates positions on the normal game tick. CSS handles the gait.
 const Wild=(()=>{
- const ink='#231d39',dark='#29213f',fur='#473b6b',ridge='#8776be',fire='#ff673d',light='#fff5ae';
  const {path,line,svg}=V;
- const outline=d=>path(d,fur,'stroke="'+ink+'" stroke-width="3" stroke-linejoin="round"');
  const group=(cls,body)=>'<g class="'+cls+'">'+body+'</g>';
- const shadow=(cx,cy,rx,ry)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#30204855"/>`;
- const eye=(x,y)=>`<g class="wild-eye" transform="translate(${x} ${y})">
-   <ellipse rx="16" ry="9" fill="#ff3e2936"/><path d="M-9 -5L9 1L1 5L-5 3Z" fill="#ff5529"/>
-   <path d="M-6 -3L6 1L-1 3L-4 2Z" fill="#fffa9d"/></g>`;
- const leg=(rear,far)=>{
-  const upper=rear?'M61 68Q49 77 68 86L56 98L67 101L82 82L75 66Z':'M120 67Q114 83 131 100L141 98L137 68Z';
-  const foot=rear?'M56 95L53 109L75 110Q74 103 65 103L67 99Z':'M130 97L131 110H155Q153 102 142 102L141 96Z';
-  return `<g transform="translate(${far?(rear?15:-16):0} ${far?-4:0})">`+
-   group('stride '+(far===rear?'phase-a':'phase-b'),path(upper,far?ink:fur)+
-    group('paw',path(foot,dark)+line(rear?'M64 106L67 109M70 106L73 109':'M144 106L147 109M150 106L153 109',light,1.6)))+'</g>';
- };
+ const dark='#202031',fur='#49405f';
+ // The far legs lead the opposite near legs. Paw flexion is relative to the joint.
+ function leg(rear,far){
+  const color=far?'#110f14':dark;
+  const upper=rear?'M51 46Q42 62 61 73L49 83L55 89L73 75L67 50Z':'M109 41L101 71L111 84L118 79L124 46Z';
+  const foot=rear?'M48 81L54 104H71L68 99L60 98L56 84Z':'M110 76L112 104H129L126 99L119 97L118 76Z';
+  return group('stride phase-'+(rear===far?'a':'b'),path(upper,color)+group('paw',path(foot,color)));
+ }
+ function wolf(){
+  const tail=group('wild-tail',path('M63 44Q40 36 28 60Q20 76 2 70Q18 90 36 69Q50 50 62 54Z',dark));
+  const body=path('M40 61Q45 35 65 39L84 41Q120 14 143 34L129 59Q117 77 92 65L78 60L61 66Z',fur)+
+   path('M45 50L61 47L83 51L111 36L136 43L127 62L116 71L98 69L80 59L61 64Z',dark)+
+   path('M58 39L78 40L68 32L89 36L80 23L105 32L95 14L120 28L112 12L137 32L107 39L80 46Z','#6a409a')+
+   line('M55 41L80 42L70 33L90 37L82 25L108 34L97 16L120 29L114 15L136 32','#c59bf2',2.6);
+  const head=group('wild-head',path('M118 32L125 19L139 33L144 20L148 36L157 43L158 47L174 52L169 61L151 60L143 66L127 60L121 69L115 45Z',dark)+
+   path('M128 31L140 38L148 36L157 46L142 43L152 55L130 45Z','#4e4964')+
+   path('M146 44L155 47L150 50Z','#ffac50','class="wild-eye"'));
+  return '<ellipse cx="87" cy="99" rx="72" ry="7" fill="#24150580"/>'+leg(true,true)+leg(false,true)+group('wild-spine',tail+body+head)+leg(true,false)+leg(false,false);
+ }
  function beast(){
-  const tail=group('wild-tail',outline('M74 67Q40 89 24 58L6 51L18 49Q7 34 20 20L27 37L35 29Q28 60 62 58Z')+
-   path('M17 26Q19 48 39 59L26 56L15 42Z',ridge));
-  const back=outline('M52 75Q50 51 80 53L99 51L88 38L111 41L104 29L133 35L144 48L131 80Q117 93 98 81Q83 74 75 83L58 87Z')+
-   path('M57 70Q63 54 98 57L117 50Q110 74 87 68Z','#675785')+
-   path('M68 57L60 40L84 54L73 32L104 54L93 23L119 45L108 14L136 43L134 57L109 62L98 56Z',ink)+
-   path('M74 49L80 53L68 46ZM86 47L80 37L98 52ZM101 41L98 31L114 47ZM116 33L113 22L131 41Z','#be95f5');
-  const face=group('wild-head',
-   outline('M115 55L106 42L134 42L139 23L146 43L160 48L167 62L183 68L177 80L148 82L138 90L111 80L121 72L102 65L119 65Z')+
-   path('M124 55L105 29L134 46L133 55L146 49L166 67L180 71L170 76L146 72L139 85L131 71L112 70L131 64Z',dark)+
-   path('M123 49L108 31L134 47ZM143 47L156 50L163 57L151 54Z',ridge)+
-   path('M154 58L177 43L173 53L160 62Z',ink)+path('M159 56L174 46L167 55Z',ridge)+
-   path('M156 76L176 73L166 80L162 78L159 86Z',light)+path('M172 66L184 67L179 74Z',ink)+eye(148,62));
-  return svg('0 0 190 120',shadow(100,108,77,8)+leg(true,true)+leg(false,true)+
-   group('wild-spine',tail+back)+leg(false,false)+leg(true,false)+face,'beast-art');
+  const animal=wolf();
+  return svg('0 0 295 158','<g transform="translate(12 0) scale(.53)">'+animal+'</g>'+
+   '<g transform="translate(85 18) scale(.86)">'+animal+'</g>'+
+   '<g transform="translate(173 89) scale(.63)">'+animal+'</g>');
  }
  function drake(){
-  const wing=outline('M96 81L74 37Q51 14 4 15Q26 29 19 56Q40 43 49 63Q64 52 73 79Z')+
-   path('M85 69L73 43L16 21Q29 27 24 49Q42 39 49 58Q61 47 73 68Z','#904969')+
-   line('M21 53L35 27L51 61L52 33L74 73M13 17L62 31L76 43',dark,3)+
-   line('M12 16Q57 15 75 40',ridge,3);
-  const tail=group('wild-tail',outline('M107 75C65 81 56 114 24 91L18 99L9 72L40 76L30 83Q44 96 65 79L95 63Z')+
-   path('M12 75L27 80L21 89Z',fire));
-  const head=outline('M96 68L118 51L103 28L130 45L154 24L146 49L160 58L164 72L182 79L173 91L141 92L121 103L95 93L72 79Z')+
-   path('M80 79L119 74L109 60L127 69L122 53L143 63L156 76L176 85L143 84L124 97L95 90Z',dark)+
-   path('M111 34L130 47L124 49ZM150 31L143 52L137 50Z',ridge)+
-   line('M153 85L160 90L171 88',light,2)+eye(147,71)+
-   path('M108 93L103 109L114 103L120 110L119 95ZM129 94L132 109L140 102L150 103L143 91Z',ink);
-  const far='<g transform="translate(205 0) scale(-1 1)">'+group('wing-stroke',wing)+'</g>';
-  return svg('0 0 205 150',shadow(107,139,52,7)+group('airborne',far+tail+head+group('wing-stroke',wing)),'drake-art');
+  const wing=path('M155 85L106 28L98 11L96 23L38 16L5 5L48 31L58 45Q73 38 90 69Q103 56 127 84L145 95Z','#24222a')+
+   path('M109 36L45 22L60 41Q74 36 90 65Q103 54 129 82Z','#cb6329')+
+   line('M110 33L89 65M110 33L58 42M110 33L49 28','#4b2828',2);
+  const far=group('wing-stroke',path('M143 87L170 33L165 18L177 25L230 6L191 39Q173 43 172 72L154 88Z','#874126'));
+  const body=path('M94 104L134 73L156 71Q169 72 182 57L170 61L198 46L192 55L206 49L201 55L217 64L229 65L220 72L205 69Q196 70 188 75Q160 103 141 98L130 108L114 109L128 99L128 91Z','#161920')+
+   path('M139 75L127 61L147 73L144 60L156 72L155 62L164 70L176 65L168 82Z','#191b20')+
+   path('M114 90L147 78L164 78L184 67L159 86L133 87L118 95Z','#474056')+
+   line('M207 62L210 63','#ffce84',3);
+  const tail=group('wild-tail',path('M128 83C85 94 80 138 32 116Q13 108 6 117Q19 112 30 120Q82 150 128 95Z','#191920'));
+  return svg('0 0 235 144','<ellipse cx="120" cy="136" rx="56" ry="9" fill="#1c263b40"/>'+group('airborne',far+tail+body+group('wing-stroke',wing)));
  }
- const verge=road('M214 748 C301 743 345 769 435 784 S495 853 548 898');
- const approach=road('M548 898 Q662 901 688 849');
- const orchard=road('M1136 727 Q1280 703 1386 593');
- const foothills=road('M1048 747 Q1170 719 1235 696');
- const forest=road('M622 535 Q774 470 915 555');
- const ridgeRoad=road('M1008 353 C1106 235 1237 229 1397 393');
+ const verge=road('M1219 382 C1198 279 1393 288 1354 206');
+ const approach=road('M1219 382 C1221 429 1245 506 1184 599 Q1140 620 1054 563');
+ const orchard=road('M920 763 Q1146 640 1355 758');
+ const forest=road('M460 407 Q579 426 650 336');
+ const ridgeRoad=road('M964 378 Q1105 220 1266 274');
  function pace(t,seconds){
   // Walk, listen, turn, then retrace the same path.
   const f=((t/1000/seconds)%1+1)%1;
@@ -77,12 +69,12 @@ const Wild=(()=>{
   $('wild').classList.toggle('jump',changed);
   previous=g.at;previousMap=atlas;wasIncoming=incoming;
   const t=reduce?0:g.at-g.created;
-  const stalk=reduce?{p:.47,left:false,still:true}:pace(!atlas&&g.storm?60000-remaining:t+6400,33);
+  const stalk=reduce?{p:.47,left:false,still:true}:pace(!atlas&&g.storm?73200-remaining:t+6400,33);
   const swoop=reduce?{p:.37,left:true}:pace(t+3400,21);
   const prowler=$('prowler');
   prowler.classList.toggle('scout',incoming);
-  place(prowler,incoming?approach:atlas?forest:verge,incoming?{p:1-remaining/60000}:stalk);
-  place($('drake'),atlas?ridgeRoad:NF.openPlot(g,11)?foothills:orchard,swoop);
+  place(prowler,incoming?approach:atlas?forest:verge,incoming?{p:1-remaining/60000,left:true}:stalk);
+  place($('drake'),atlas?ridgeRoad:orchard,swoop);
  }
  return {mount,paint};
 })();

@@ -25,7 +25,7 @@ let atlas=false,zoom=1,dx=0,dy=0,scale=1;
 const clamp=(v,n,m)=>Math.max(n,Math.min(v,m));
 function layout(){
  const w=view.clientWidth,h=view.clientHeight;
- const baseline=Math.min(Math.max(w/1536,h/1024),w/1440,h/945);
+ const baseline=Math.min(Math.max(w/1536,h/1024),w/1408,h/992);
  scale=baseline*zoom;
  const sw=1536*scale,sh=1024*scale;
  view.classList.toggle('fit',sw<w-.5||sh<h-.5);
@@ -34,7 +34,9 @@ function layout(){
  dy=sh<=h?0:clamp(dy,-y,y);
  board.style.width=sw+'px';board.style.height=sh+'px';
  board.style.transform='translate3d('+((w-sw)/2+dx)+'px,'+((h-sh)/2+dy)+'px,0)';
- board.style.setProperty('--label',clamp(scale,.72,1.12));
+ board.style.setProperty('--label',clamp(scale,.61,1.12));
+ board.classList.toggle('closeup',scale>1.05);
+ board.classList.toggle('distant',scale<.46);
  $('lens').querySelector('[data-do="in"]').disabled=zoom>=2.4;
  $('lens').querySelector('[data-do="out"]').disabled=zoom<=.65;
 }
@@ -70,10 +72,10 @@ view.addEventListener('gesturechange',e=>{e.preventDefault();zoomAt(pinch*e.scal
 view.ondblclick=e=>{if(!e.target.closest('button'))zoomAt(zoom>1.5?.66:1.55,e.clientX,e.clientY)};
 window.addEventListener('resize',layout);
 
-// The last two slots are connected to the city's west and east roads after exploration.
-const plots=[[440,329,205],[1146,344,214],[935,267,220],[674,239,168],
- [277,452,164],[1255,467,167],[438,517,177],[1066,522,182],[572,580,171],[887,605,173],
- [146,653,158],[1380,645,158]];
+// All click targets and routes use the original 1536 × 1024 frame.
+const plots=[[416,174],[829,210],[224,374],[450,516],
+ [312,591],[585,586],[449,663],[192,675],[319,747],[582,740],
+ [457,820],[713,655]];
 // Measure in the map's native coordinates so travelers stay on the roads at any zoom.
 function road(d){
  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -84,62 +86,64 @@ function road(d){
 const tag=(s,style='')=>`<span class="tag ${style}">${s}</span>`;
 function cityLayer(){
  const j=NF.job(g,'wall'),wall=NF.lv(g,'wall');
- html($('walls'),wall||j?V.wall(wall,j?Math.floor(26*(1-j.left/j.time))/26:1,g.stage):'');
- const power=NF.lv(g,'power');
- const sel=NF.empty(g);
- let out=plots.map(([x,y,w],i)=>{
+ html($('walls'),wall||j?V.wall(wall,j?1-j.left/j.time:1):'');
+ const power=NF.lv(g,'power'),sel=NF.empty(g);
+ let out=plots.map(([x,y],i)=>{
   if(!NF.openPlot(g,i))return '';
   const build=NF.pending(g,i),k=g.plots[i]||build?.kind;
-  const level=NF.lv(g,k),cls=k?'occupied':'vacant',mark=NF.landmarks.includes(k);
+  const level=NF.lv(g,k),landmark=i<3;
   const name=k?NF.catalog[k][0]:i>9?(i===10?'西郊':'东郊')+'地块':'可建设地块 '+(i+1);
-  const state=build?'worksite':mark&&!power?'standby':'';
-  const label=build?tag('施工中','hot'):k?tag(name+(level>1?' Lv.'+level:''),'site-name'):'';
-  const tile=k?V.tile(k,level):'<span class="add">＋</span>';
-  return `<button class="site ${cls} ${state} ${mark?'keysite':''} ${i===sel&&wall&&!k?'suggest':''}"
-   aria-label="${name}" title="${name}" data-do="${k?'place:'+k:'plot:'+i}" style="${where(x,y)}width:${w/15.36}%;z-index:${Math.floor(y/10)}">
-   <span class="structure" style="--level:${1+Math.min(level-1,8)*.022}">${tile}</span>${label}</button>`;
+  const label=build?name+' · 施工中':k?name+' Lv.'+level:name;
+  const state=build?'worksite':landmark&&!power?'standby':'';
+  const cls=k?'occupied':!wall?'prewall':i===sel?'vacant suggest':'vacant';
+  const structure=landmark?'':k?`<span class="structure">${V.tile(k)}</span>`:icon('plus');
+  const badge=build?meter(build.time-build.left,build.time):level>1?'<small>'+level+'</small>':'';
+  return `<button class="site ${cls} ${state} ${landmark?'landmark '+k:''}" data-do="${k?'place:'+k:'plot:'+i}"
+   style="${where(x,y)}--z:${Math.floor(y/12)}" aria-label="${label}">
+   ${structure}${badge}${tag(label,'site-name')}</button>`;
  }).join('');
- out+=`<button id="brain" class="site" aria-label="鹏城 AI 核心" data-do="core" style="${where(768,414)}width:15%;z-index:42">
- ${V.core(threads.filter(t=>t.state==='running').length)}${tag('AI 核心','core-name')}</button>`;
+ const online=threads.filter(t=>t.state==='running').length;
+ out+=`<button id="brain" class="site" aria-label="鹏城 AI 核心" data-do="core" style="${where(664,387)}">
+   <span class="core-name">${V.core(online)}AI 核心</span></button>`;
  const incoming=g.storm&&g.storm-g.at<=60000;
- out+=`<button class="gate ${!wall?'first':''} ${incoming?'incoming':''}" data-do="place:wall" style="${where(375,632)}">${icon('wall')}${incoming?'异兽潮 · '+duration(g.storm-g.at):j?'城墙施工中':wall?'环城墙 Lv.'+wall:'修建环城墙'}</button>`;
- out+=`<button class="station" data-do="station" aria-label="深圳公交总站" style="${where(666,673)}">${tag('城门总站','site-name')}</button>`;
- out+=`<button class="village" data-do="village" style="${where(1096,853)}">风车村 ${icon('arrow')}</button>`;
+ out+=`<button class="gate ${wall?'city-gate':'first'} ${incoming?'incoming':''}" data-do="place:wall" style="${where(961,591)}">
+   ${icon('wall')}${incoming?'异兽潮 · '+duration(g.storm-g.at):j?'城墙施工中':wall?'环城墙 Lv.'+wall:'修建环城墙'}</button>`;
+ out+=`<button class="station" data-do="station" aria-label="城门站 · 公交接驳" style="${where(227,838)}">${icon('rail')}${tag('城门站','site-name')}</button>`;
+ out+=`<button class="village" data-do="village" style="${where(1127,254)}">风车村 ${icon('arrow')}</button>`;
  html($('sites'),out);
  const present=threads.filter(t=>['running','waiting'].includes(t.state));
  const staff=(present.length?present:[null]).slice(0,6);
- const posts=[[607,456],[937,437],[724,532],[612,366],[947,365],[810,536]];
- g.jobs.forEach((j,i)=>{
-  const [x,y]=plots[j.plot]||[541,704];
-  posts[i]=[x+(x>768?-60:60),y+25];
+ const posts=[[497,399],[782,448],[359,466],[1003,399],[645,507],[770,328]];
+ g.jobs.forEach((job,i)=>{
+  const [x,y]=plots[job.plot]||[869,502];
+  posts[i]=[x+(x>600?-83:83),y+24];
  });
  const free=new Set(posts.map((_,i)=>i));
  html($('people'),staff.map((t,i)=>{
   const stop=i<g.jobs.length?i:t?.events?.at(-1)?.stop||0;
   const spot=free.has(stop)?stop:free.values().next().value;
   free.delete(spot);
-  const [x,y]=posts[spot];
-  const a=g.team[t?role(t):g.chief];
-  const title=esc(a.name+' · '+stateOf(t));
-  return `<button class="person-pin ${t?.state==='running'?'walking':''}" title="${title}" aria-label="${title}" data-do="${t?'tasks':'team'}" style="${where(x,y)}width:${t?.child?3.6:4.6}%">
-  ${art(t?.child?{...a,hat:5}:a,56,t?'normal':'blink')}${t?.state==='waiting'?'<b>!</b>':''}</button>`;
+  const [x,y]=posts[spot],a=g.team[t?role(t):g.chief];
+  const title=esc(a.name+' · '+stateOf(t)+(t?' · '+tok(t)+' TOK':''));
+  return `<button class="person-pin ${t?.state||'idle'}" title="${title}" aria-label="${title}" data-do="${t?'worker:'+threads.indexOf(t):'team'}" style="${where(x,y)}">
+   ${art(a,36)}${t?.state==='waiting'?'<b>!</b>':''}</button>`;
  }).join(''));
 }
-const zones=[[489,521],[272,271],[803,764],[875,372],[1193,755],[1226,314]];
-const millRoad='M216 628 C255 590 184 573 264 539 S273 504 286 466';
-const ruinsRoad='M352 705 Q416 722 400 771 Q449 748 514 771 T612 758 Q617 736 671 730';
+const zones=[[525,523],[255,276],[736,749],[851,333],[1280,712],[1287,281]];
+const millRoad='M284 575 C258 535 326 510 332 457';
+const ruinsRoad='M391 737 Q427 676 504 695 C565 701 552 626 661 655 Q716 670 750 603';
 const trips=[
  road(millRoad),
- road(millRoad+' L362 365 C361 343 399 353 405 318 S514 309 469 266 L484 247'),
+ road(millRoad+' C195 437 149 396 224 394 Q291 382 245 348 C202 314 340 271 275 234'),
  road(ruinsRoad),
- road(ruinsRoad+' L673 699 L804 644 C822 629 765 616 877 594 S827 542 997 552 Q1173 560 1109 640 L1174 695')
+ road(ruinsRoad+' C832 636 894 686 975 643 L1074 637 Q1134 601 1182 640 L1337 601')
 ];
 function renderAtlas(){
- let body=`<button class="home-pin" style="${where(307,767)}" data-do="city">${icon('city')}深圳</button>`;
+ let body=`<button class="home-pin" style="${where(235,781)}" data-do="city">${icon('city')}深圳</button>`;
  if(g.trip){
   const t=g.trip,route=trips[t.index];
   const {x,y}=route.point(1-Math.abs(2*(t.end-g.at)/t.duration-1));
-  body+=V.svg('0 0 1536 1024',V.path(route.d,'none','stroke="#075c60" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 16"'),'trail');
+  body+=V.svg('0 0 1536 1024',V.path(route.d,'none','stroke="#fffbd0" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 16"'),'trail');
   body+=`<span class="traveler" style="${where(x,y)}">${art(g.team[t.chief],52,'field')}</span>`;
  }
  zones.forEach(([x,y],i)=>{
@@ -163,11 +167,12 @@ function paint(){
  const t=threads[0],p=g.team[t?role(t):g.chief];
  const hint=feed.ok?(run.length-kids)+' 主任务 · '+kids+' 子助手 · '+(feed.windows??'—')+' 窗口':'本机记录未连接 · 查看接入';
  const active=g.over>g.at;
+ const energy=g.total%NF.UNIT,progress=fmt(energy)+' / '+fmt(NF.UNIT)+' TOK';
  html($('live'),`<b>${esc(t?stateOf(t):'待命')}</b>${hint}`);
  const day=1+Math.floor((g.at-g.created)/86400000);
  html($('brand'),icon('city')+`<span><b>${atlas?'白石河谷':'深圳'}</b><small>断联第 ${day} 天</small></span>`);
  html($('resources'),[['gold',g.gold,'金币'],['mat',g.mat,'建材'],['compute',cost,'算力']].map(([type,n,label])=>
-  `<button title="${label} ${fmt(n)}" data-do="${type==='compute'?'core':'brief'}">${icon(type)}<span>${n>99999?short(n):fmt(n)}<small>${label}</small></span></button>`).join(''));
+  `<button title="${label} ${fmt(n)}${type==='compute'?' · '+progress:''}" data-do="${type==='compute'?'core':'brief'}">${icon(type)}<span>${n>99999?short(n):fmt(n)}<small>${label}</small></span>${type==='compute'?meter(energy,NF.UNIT,'charge'):''}</button>`).join(''));
  const status=bridge?(!hasSave?'存档未写入':!feed.ok?'未连接 · 接入':feed.missing?'部分记录缺失':''):'模拟试玩 · 推进一次';
  $('mode').hidden=!status;$('mode').textContent=status;$('mode').dataset.do=bridge?'sources':'step';
  html($('work'),art(p,45)+`<span><b>${esc(p.name)} · ${NF.providers[t?role(t):g.chief]}</b>

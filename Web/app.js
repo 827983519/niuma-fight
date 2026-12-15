@@ -121,15 +121,15 @@ function drawBattle(){
   html(el,`<div class="arena">
     <div class="round">${sub('withdraw','撤回')}<b>${NF.stages[b.index][0]} · ${b.turn} / 25</b>${sub('fast',fast?'恢复原速':'加速')}</div>
     <div class="bars">${side('深圳 · '+NF.catalog[k][0],b.hp,b.max)}${side(b.name,b.foe,b.health,'enemy')}</div>
-    <div class="duel ${b.used===b.turn?'pulse':''}"><div class="ally">${V.mark(k,NF.lv(g,k),true)}</div>
-     <div class="exchange">✧</div><div class="foe">${V.foe(b.index)}</div></div>
+    <div class="duel ${b.used===b.turn?'pulse':''}"><div class="ally">${V.mark(k)}</div>
+     <div class="exchange">VS</div><div class="foe">${V.foe(b.index)}</div></div>
     <div class="command">${art(chief,58,'field')}<span><b>${esc(chief.name)} · ${need} 算力</b>
      <small>${paid?'再过 '+(4-b.charge)+' 轮可免费觉醒':'地标已充能，点击觉醒'}</small>${meter(b.charge,4)}</span>
      ${primary('burst',label,(paid&&need<2)||b.used===b.turn)}</div></div>`);
  }else{
   const unlock={1:'风车村恢复通车，西郊地块开放。',4:'收到上海信号。东方明珠蓝图和东郊地块已解锁。',9:'收到浦东回信，十个关卡全部通过！'};
   const msg=r.first?'首通奖励　'+costText(r)+'。'+(unlock[r.index]||''):r.win?'本关首通奖励已领取。':'可以升级城墙、医院和地标，或在充能满时释放觉醒技。';
-  html(el,`<div class="result">${V.mark(k,NF.lv(g,k),r.win)}<h2>${r.win?'守住了 · ':'暂时撤回 · '}${NF.stages[r.index][0]}</h2>
+  html(el,`<div class="result">${V.mark(k)}<h2>${r.win?'守住了 · ':'暂时撤回 · '}${NF.stages[r.index][0]}</h2>
    <p>${r.turn} 轮交锋。${msg}</p>
    ${split(sub('return','回到主城'),primary('again',!r.win?'再战一次':g.stage===10?'查看回信':'下一关'))}</div>`);
  }
@@ -188,6 +188,8 @@ function dispatch(action){
   draft.name=$('nickname').value.trim()||g.team[i].name;
   for(const key of ['name','face','suit','hat','color','skin'])g.team[i][key]=draft[key];
   back();say('形象已保存');break;
+ case 'worker':
+  if(threads[i]){detailKey=turnId(threads[i]);openPanel('detail',a)}return;
  case 'detail':detailKey=turnId(targets[i]);openPanel(cmd,a);return;
  case 'open':{
   const t=feed.turns.find(t=>turnId(t)===detailKey);

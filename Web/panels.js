@@ -23,7 +23,7 @@ const governorBtn=()=>NF.online(g)?'':sub('manage',g.auto?'停止 AI 托管':'�
 const supplyText='电力、净水和粮食每级各支持 20 万居民。保障人口按三项中最低的容量和住宅容量计算。';
 const dispatches=[
  '村长把求援信绑在信鸽腿上。信鸽径直飞进了地铁站，站务员刚把信送到。',
- '公路尽头的红灯已经亮了半小时。赶车人以为这是禁行咒，谁也没敢告诉他，磨坊后面还有只翼兽。',
+ '公路尽头的红灯已经亮了半小时。赶车人以为这是禁行咒，谁也没敢告诉他，磨坊后面还有只暮翼龙。',
  '园林工人带着卷尺进了森林。最高的蘑菇比住宅小区的住宅楼还高两层。',
  '幼龙把测绘无人机叼回了巢。最后一帧航拍画面里，三只小龙正围着镜头孵蛋。',
  '考古队在古城门上找到了一块和鹏城 AI 核心同频的晶石。石门已经沉睡了七百年。',
@@ -100,8 +100,8 @@ function playPanel(page,arg,extra){
  case 'wild':{
   const near=g.storm&&g.storm-g.at<=60000;
   return ['城外动静',row(icon('wall'),!g.storm?'城外发现异兽':near?'异兽潮接近 · '+duration(g.storm-g.at):'城外巡防中','已抵御 '+g.storms+' 波异兽潮')+
-   h('棘背兽')+hint(near?'它离开了藏身的麦田，沿着马车留下的车辙朝城门走来。':'麦秆一片片倒下。那头背上长着紫色尖刺的兽走几步就停下来，盯着城门。')+
-   h('暮翼龙')+hint('高架列车的玻璃上掠过一道黑影。村民说，平时它只在裂隙附近盘旋。')+
+   row('<span class="stamp">'+V.foe(0)+'</span>','棘背兽',near?'兽群离开了裂隙，沿土路向城门逼近。':'麦秆一片片倒下。领头的棘背兽突然停下，身后的两头也压低了身子。它们在看城门。')+
+   row('<span class="stamp">'+V.foe(1)+'</span>','暮翼龙','高架列车的车窗上掠过一道黑影。村民说，平时它只在裂隙附近盘旋。')+
    hint(g.storm?'环城墙会自动处理兽潮。离开电脑也不会损失建筑。':'先合拢城墙。异兽潮抵达时，巡逻队会自动接手。')+
    split(sub('log','巡防记录'),primary('place:wall',g.storm?'查看城墙':'修建环城墙'))];
  }
@@ -115,8 +115,8 @@ function playPanel(page,arg,extra){
  }
  case 'village':{
   const message=[
-   '“昨天路那头还是橡树林。今天多了一座玻璃城，还有不用马拉的铁车！你们能帮忙赶走麦田里的青苔团子吗？”',
-   '“麦田保住了！可翼兽还守着磨坊那段路，运粮的马车过不去。”',
+   '“昨天路那头还是橡树林。今天多了一座玻璃城，还有不用马拉的铁车！你们能帮忙赶走麦田里的棘背兽吗？”',
+   '“麦田保住了！可暮翼龙还守着磨坊那段路，运粮的马车过不去。”',
    '“你们的电工修好了磨坊。早上第一车面粉已经送进城了，回来时记得捎些水泵零件！”'
   ][Math.min(2,g.stage)];
   const villager={face:'fang',suit:0,color:4,hat:6,skin:1};
@@ -152,8 +152,8 @@ function playPanel(page,arg,extra){
  case 'team':case 'person':case 'dress':return teamPanel(page,i);
  case 'tasks':case 'detail':case 'sources':case 'setup':return feedPanel(page,i);
  default:return ['NIUMA FIGHT · 都市异界',
-   hint('整座深圳跌入异界，你的电脑是与原世界的连接。中央晶体是鹏城 AI 的算力核心。')+
-   row(icon('wall'),'生存与重建','点下方城墙开工，再恢复电力、净水和粮食。可把后三项交给 AI。点空地选址，点建筑升级。')+
+   hint('整座深圳跌入异界，你的电脑是与原世界的连接。三角形的蓝色建筑是鹏城 AI 的算力核心。')+
+   row(icon('wall'),'生存与重建','点公路上的城墙标记开工，再恢复电力、净水和粮食。可把后三项交给 AI。点「＋」选址，点城区标记升级。')+
    row(icon('core'),'连接真实工作','每 1 万已记录 Token 生成 1 算力。运行中的主任务与子助手加速施工。核心按城市状态提供建议，不会调用模型。')+
    row(icon('trip'),'远征与地标觉醒','远征自动产出。征战需要主动发起，完成第 2、5 关可接入新地块，第 5 关还可解锁东方明珠。')+
    '<small>拖动地图平移，滚轮缩放。⌘P 切换悬浮窗，关窗后从菜单栏恢复。桌面使用本机只读记录，浏览器独立模拟试玩。</small>'+
@@ -172,8 +172,8 @@ function teamPanel(page,i){
      const f=['lin','yu','bo','mei','fang','xia'][n];
      return btn('pick:face:'+f,art({...a,face:f},40)+name,'option '+(a.face===f?'selected':''));
    }).join('')+'</div>'+
-   choices('suit',['工装','正装','帽衫','条纹'])+choices('hat',['无','眼镜','星星','白帽','醒狮','棒球','花帽'])+
-   choices('color',['翠绿','赤橙','蓝','紫','金'])+choices('skin',['肤色一','肤色二','肤色三','肤色四'])+primary('wear:'+i,'保存形象')];
+   h('服装')+choices('suit',['工装','正装','帽衫','条纹'])+h('徽章')+choices('hat',['无','菱形','星章','三杠','星芒','盾徽','六角'])+
+   h('识别色')+choices('color',['翠绿','赤橙','蓝','紫','金'])+h('光影')+choices('skin',['自然','暖光','柔光','硬光'])+primary('wear:'+i,'保存形象')];
  }
  const rank=NF.rank(p);
  return [NF.providers[i]+' · '+NF.roles[i],row(art(p,68),esc(p.name)+' · Lv.'+rank,'主将效果　'+NF.traits[i])+
