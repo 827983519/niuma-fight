@@ -11,7 +11,7 @@ const catalog={
  water:['净水厂','恢复饮用水。每级保障 20 万人，城市耐久 +35。',65,45,18],
  food:['垂直农场','恢复本地粮食供应。每级保障 20 万人，金币 +5/分。',65,40,18],
  mill:['工业园','加工回收材料。每级建材 +15/分，城市输出 +7。',140,90,35],
- home:['上川社区','安置居民。每级增加 12 万人居住容量，提升经济与耐久。',110,85,30],
+ home:['住宅小区','安置居民。每级增加 12 万人居住容量，提升经济与耐久。',110,85,30],
  mall:['商业中心','恢复城市贸易。每级金币 +24/分，远征收益 +5%。',150,90,45],
  lab:['科技园','解析异界法则。每级缩短施工时间，城市输出 +9。',180,130,55],
  hospital:['中心医院','恢复急救服务。每级城市耐久 +95，每轮恢复 4 点。',155,115,40],
@@ -25,13 +25,13 @@ const landmarks=['tower','wheel','civic','pearl'];
 const skills=['天穹共振','时空回旋','鹏翼展开','三珠共鸣'];
 const districts=['power','water','food','mill','home','mall','lab','hospital'];
 const stages=[
- ['漂浮的麦田','青苔团子',580,36,0],['风车岗哨','浮空兽',860,45,0],
+ ['风车村麦田','青苔团子',580,36,0],['磨坊小径','谷地翼兽',860,45,0],
  ['巨蕈之森','蘑菇精',1160,56,1],['青藤深处','森林幼龙',1460,68,1],
  ['遗迹回声','星门守灵',1900,81,2],['断联的信号','紫晶兽',2300,99,2],
- ['白石之都','云海飞龙',2770,114,3],['冰晶峡谷','霜灵',3190,131,4],
+ ['白石之都','山谷飞龙',2770,114,3],['冰晶峡谷','霜灵',3190,131,4],
  ['永冻王座','极地冰龙',3710,149,4],['裂隙之巅','赤曜古龙',4420,170,5]
 ];
-const journeys=[['近郊勘察',10,110,90],['林海寻路',30,370,280],['遗迹调查',120,1580,1180],['穿越云海',480,6700,5100]];
+const journeys=[['风车村往返',10,110,90],['巨蕈林寻路',30,370,280],['石门遗迹调查',120,1580,1180],['雪谷勘察',480,6700,5100]];
 const initialCrew=()=>providers.map((src,i)=>({
  name:['阿码','双双','老柯','阿田','小夏','芳姐','阿诚','小陆','阿本'][i],
  face:['lin','yu','bo','mei','xia','fang','lin','xia','yu'][i],
@@ -44,7 +44,7 @@ function fresh(now=Date.now()){
   levels:{home:1,tower:1,wheel:1,civic:1},plots:['tower','wheel','civic','home','','','','','','','',''],
   jobs:[],team:initialCrew(),chief:0,driver:0,stage:0,trip:null,rounds:0,
   fight:null,report:null,auto:false,over:0,workers:0,until:0,storm:0,storms:0,
-  history:[[now,'深圳全城穿越。外部电网与物流中断，鹏城核心切入备用电源。']]};
+  history:[[now,'深圳出现在白石河谷。市区的公路尽头接上了一条通往风车村的土路。外部电网与物流中断。']]};
 }
 function restore(raw,now=Date.now()){
  if(!raw)return fresh(now);
@@ -55,6 +55,9 @@ function restore(raw,now=Date.now()){
    d.jobs.some(j=>!catalog[j.kind]||!Number.isFinite(j.left)||j.left<=0)||
    d.trip&&(!Number.isSafeInteger(d.trip.end)||!Number.isFinite(d.trip.duration)||d.trip.duration<=0)||
    ![d.gold,d.mat,d.total,d.spent,d.stage,d.storm].every(Number.isFinite))throw Error('save');
+ // Update legacy city reports only. Keep player names and local activity intact.
+ for(const item of d.history)if(typeof item?.[1]==='string')item[1]=item[1].replaceAll('上川社区','住宅小区').replaceAll('上川','深圳');
+ if(d.fight&&stages[d.fight.index])d.fight.name=stages[d.fight.index][1];
  return d;
 }
 const lv=(g,k)=>g.levels[k]||0;
@@ -173,7 +176,7 @@ function governor(g){
 function advice(g){
  const next=lifelines.find(k=>!lv(g,k));
  if(next)return [next,{wall:'边界出现异兽，先建环城墙',power:'外部电网中断，重建供电',water:'电力已接通，恢复市政供水',food:'外部物流中断，建设垂直农场'}[next]];
- if(!g.stage)return ['atlas','电、水、粮已恢复，前往风车岛'];
+ if(!g.stage)return ['atlas','风车村求援，沿公路去麦田'];
  if(!lv(g,'mill'))return ['mill','建造工业园，提高建材产量'];
  if(g.stage>=5&&!lv(g,'pearl'))return ['pearl','收到上海信号，东方明珠可建造'];
  if(!lv(g,'lab'))return ['lab','建科技园，增派一支工程队'];
@@ -264,6 +267,8 @@ function resolve(g,win){
  g.report={win,index:b.index,turn:b.turn,first,gold,mat};
  g.fight=null;
  note(g,stages[b.index][0]+(win?' · 胜利':' · 撤回主城')+(first?' +'+gold+' 金币 / +'+mat+' 建材':''));
+ if(first&&g.stage===2)note(g,'磨坊恢复运转，风车村的第一辆粮车抵达深圳。西郊地块开放。');
+ if(first&&g.stage===5)note(g,'遗迹旁的旧路已接通东郊，传来上海的信号。');
 }
 function turn(g){
  const b=g.fight;if(!b)return false;

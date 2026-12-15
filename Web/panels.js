@@ -21,13 +21,25 @@ function plan(){
 const intro=()=>'<div class="plan">'+plan()+'</div>';
 const governorBtn=()=>NF.online(g)?'':sub('manage',g.auto?'停止 AI 托管':'托管电、水、粮建设');
 const supplyText='电力、净水和粮食每级各支持 20 万居民。保障人口按三项中最低的容量和住宅容量计算。';
+const dispatches=[
+ '村长把求援信绑在信鸽腿上。信鸽径直飞进了地铁站，站务员刚把信送到。',
+ '公路尽头的红灯已经亮了半小时。赶车人以为这是禁行咒，谁也没敢告诉他，磨坊后面还有只翼兽。',
+ '园林工人带着卷尺进了森林。最高的蘑菇比住宅小区的住宅楼还高两层。',
+ '幼龙把测绘无人机叼回了巢。最后一帧航拍画面里，三只小龙正围着镜头孵蛋。',
+ '考古队在古城门上找到了一块和鹏城 AI 核心同频的晶石。石门已经沉睡了七百年。',
+ '地铁广播里忽然响起一句“下一站，陆家嘴”。值班员反复听了三遍，信号来自遗迹深处。',
+ '白石城的使者骑了三天马来送国书。鹏城的回信搭第一班公交，午饭前就到了。',
+ '雪谷的法师靠冰晶保存食物。深圳的冷链司机一开车厢，他们就挤过来找藏在里面的法阵。',
+ '王座上的霜灵认定供暖站偷走了冬天。工程师带上了一张热泵原理图，想和它谈谈。',
+ '赤曜古龙从裂隙中醒来。河谷所有钟楼同时鸣响，深圳的地标也收到了来自上海的同步信号。'
+];
 function playPanel(page,arg,extra){
  const s=NF.stats(g),k=arg,i=Number(arg),lev=NF.lv(g,k),idle=!NF.online(g);
  const ready=NF.compute(g),[target,tip]=NF.advice(g);
  switch(page){
  case 'brief':
   return ['深圳 · 城市总览',
-   hint('周一早高峰，深圳忽然出现在一片云海。对岸是魔法王国，外部电网与物流全部中断。全市公告：今日正常上班。')+
+   hint('周一早高峰，深圳突然出现在白石河谷。一名公交司机开到终点站，看见了麦田和一座还在转的风车。电网、供水和物流全部中断。全市公告，今日正常上班。')+
    intro()+statsBox([['保障人口',s.served+' 万'],['住宅容量',s.cap+' 万'],['战力',fmt(s.score)]])+
    row(icon('gold'),'每分钟 +'+s.gold+' 金币','库存 '+fmt(g.gold)+' · 恢复生活和建设城区')+
    row(icon('mat'),'每分钟 +'+s.mat+' 建材','库存 '+fmt(g.mat)+' · 工业园和巡逻队供给')+
@@ -85,6 +97,34 @@ function playPanel(page,arg,extra){
  case 'log':
   return ['城市简报',row(icon('city'),'都市异界 · 深圳','穿越后第 '+(1+Math.floor((g.at-g.created)/86400000))+' 天 · 自动巡防 '+g.storms+' 次')+
    g.history.map(([t,text])=>`<div class="log"><small>${time(t)}</small><span>${esc(text)}</span></div>`).join('')];
+ case 'wild':{
+  const near=g.storm&&g.storm-g.at<=60000;
+  return ['城外动静',row(icon('wall'),!g.storm?'城外发现异兽':near?'异兽潮接近 · '+duration(g.storm-g.at):'城外巡防中','已抵御 '+g.storms+' 波异兽潮')+
+   h('棘背兽')+hint(near?'它离开了藏身的麦田，沿着马车留下的车辙朝城门走来。':'麦秆一片片倒下。那头背上长着紫色尖刺的兽走几步就停下来，盯着城门。')+
+   h('暮翼龙')+hint('高架列车的玻璃上掠过一道黑影。村民说，平时它只在裂隙附近盘旋。')+
+   hint(g.storm?'环城墙会自动处理兽潮。离开电脑也不会损失建筑。':'先合拢城墙。异兽潮抵达时，巡逻队会自动接手。')+
+   split(sub('log','巡防记录'),primary('place:wall',g.storm?'查看城墙':'修建环城墙'))];
+ }
+ case 'station':{
+  const driver={face:'bo',suit:1,color:2,hat:5,skin:0};
+  const message=g.stage>=2?'“早班车今天多停一站。村长把站牌钉在磨坊前的橡树上，叮嘱我赶集日加一班。”':
+   NF.lv(g,'power')?'“红绿灯刚通电，穿盔甲的骑士在路口等了三轮。他问我，得念什么咒语才能让它变绿？”':
+   '“我跑这条线十几年了。今天一开车门，上来个戴尖帽的精灵，问我这趟到不到王都。”';
+  return ['深圳公交 · 城门总站',row(art(driver,55),'早班司机陈师傅',g.stage>=2?'临时线路 · 城门总站 ⇄ 风车村':'终点站外出现了一条陌生的路')+
+   hint(message)+split(sub('atlas','查看沿途地图'),primary('village','去风车村看看'))];
+ }
+ case 'village':{
+  const message=[
+   '“昨天路那头还是橡树林。今天多了一座玻璃城，还有不用马拉的铁车！你们能帮忙赶走麦田里的青苔团子吗？”',
+   '“麦田保住了！可翼兽还守着磨坊那段路，运粮的马车过不去。”',
+   '“你们的电工修好了磨坊。早上第一车面粉已经送进城了，回来时记得捎些水泵零件！”'
+  ][Math.min(2,g.stage)];
+  const villager={face:'fang',suit:0,color:4,hat:6,skin:1};
+  return ['风车村 · 深圳城外',row(art(villager,55),'磨坊主米娅',g.stage>=2?'磨坊小径已通车':'来自麦田的求助')+hint(message)+
+   (idle?intro()+primary('build','先恢复城内供应'):g.stage<2?primary('stage:'+g.stage,'前往'+NF.stages[g.stage][0]):'')+
+   (g.trip?sub('trip','查看远征 · '+NF.journeys[g.trip.index][0]):idle?'':btn('send:0','派队往返风车村 · '+(g.chief===7?8:10)+' 分钟',g.stage>=2?'primary':'sub'))+
+   split(sub('station','去城门总站'),sub('atlas','查看河谷地图'))];
+ }
  case 'trip':{
   const t=g.trip;
   return ['定时远征',row(art(g.team[t?.chief??g.chief],55,'field'),esc(g.team[t?.chief??g.chief].name)+' · 领队','已完成 '+g.rounds+' 次远征，收益自动入账')+
@@ -99,11 +139,11 @@ function playPanel(page,arg,extra){
  case 'stages':{
   const message=g.stage===10?hint('“这里是上海浦东新区。东方明珠已完成第一次觉醒。深圳，收到请回答。”')+sub('place:pearl','查看东方明珠'):
     idle?hint('电、水、粮恢复后，地标才能觉醒出征。')+primary('build','优先恢复城市'):'';
-  return ['云海征战 · '+g.stage+' / 10',message+NF.stages.map(([name,enemy],i)=>row(icon('atlas'),(i+1)+' · '+name,enemy,btn('stage:'+i,i<g.stage?'回顾':i===g.stage?'挑战':'未抵达','mini',i>g.stage))).join('')];
+  return ['河谷征战 · '+g.stage+' / 10',message+NF.stages.map(([name,enemy],i)=>row(icon('atlas'),(i+1)+' · '+name,enemy,btn('stage:'+i,i<g.stage?'回顾':i===g.stage?'挑战':'未抵达','mini',i>g.stage))).join('')];
  }
  case 'stage':{
   const [name,enemy,hp,atk]=NF.stages[i];
-  return ['第 '+(i+1)+' 关 · '+name,row('<span class="stamp">'+V.foe(i)+'</span>',enemy,'耐久 '+hp+' · 每轮消耗 '+atk+' 城市耐久')+
+  return ['第 '+(i+1)+' 关 · '+name,hint(dispatches[i])+row('<span class="stamp">'+V.foe(i)+'</span>',enemy,'耐久 '+hp+' · 每轮消耗 '+atk+' 城市耐久')+
     statsBox([['我方耐久',s.hp],['每轮输出',s.atk],['主将',esc(g.team[g.chief].name)]])+
     h('选择觉醒地标')+NF.landmarks.map((type,n)=>!NF.lv(g,type)?'':btn('attune:'+n,stamp(type)+'<span>'+NF.catalog[type][0]+'<small>'+NF.skills[n]+'</small></span>'+(g.driver===n?'✓':''),'choose '+(g.driver===n?'selected':''))).join('')+
     hint('每 2 秒交锋一轮，每 4 轮可免费释放觉醒技。最多 25 轮，失败无损失。'+(i<g.stage?'已领取首通奖励。':'首通获得 '+(200+i*75)+' 金币、'+(155+i*65)+' 建材。'))+

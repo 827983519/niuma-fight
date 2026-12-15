@@ -127,7 +127,7 @@ function drawBattle(){
      <small>${paid?'再过 '+(4-b.charge)+' 轮可免费觉醒':'地标已充能，点击觉醒'}</small>${meter(b.charge,4)}</span>
      ${primary('burst',label,(paid&&need<2)||b.used===b.turn)}</div></div>`);
  }else{
-  const unlock={1:'接入第一座离岸地块。',4:'收到上海信号。东方明珠蓝图和第二座离岸地块已解锁。',9:'收到浦东回信，十个关卡全部通过！'};
+  const unlock={1:'风车村恢复通车，西郊地块开放。',4:'收到上海信号。东方明珠蓝图和东郊地块已解锁。',9:'收到浦东回信，十个关卡全部通过！'};
   const msg=r.first?'首通奖励　'+costText(r)+'。'+(unlock[r.index]||''):r.win?'本关首通奖励已领取。':'可以升级城墙、医院和地标，或在充能满时释放觉醒技。';
   html(el,`<div class="result">${V.mark(k,NF.lv(g,k),r.win)}<h2>${r.win?'守住了 · ':'暂时撤回 · '}${NF.stages[r.index][0]}</h2>
    <p>${r.turn} 轮交锋。${msg}</p>
@@ -207,7 +207,7 @@ function demoStep(step){
  g.step=step;
  const now=Math.floor(Date.now()/1000);
  const turns=['Codex','Gemini','Codex'].map((source,i)=>({
-  thread:'preview-'+i,id:'demo',child:i===2,role:'绘图',source,project:['上川新城','云海计划'][i],
+  thread:'preview-'+i,id:'demo',child:i===2,role:'绘图',source,project:['深圳新城','河谷计划'][i],
   state:i===2&&step%3===2?'done':'running',tokens:[16700,6200,4150][i]+step*5400,
   start:Math.floor(g.created/1000),seen:now,events:[{stop:(step+i)%3,name:['读取文件','执行测试','更新地图'][(step+i)%3],at:now}]
  }));

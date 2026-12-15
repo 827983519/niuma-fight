@@ -91,20 +91,36 @@ function tile(k,l=1){
  const piece='<span class="tile" style="background-position:'+x+'% '+y+'%"></span>';
  return '<div class="district">'+(l>=3?piece:'')+(l>=6?piece:'')+piece+'</div>';
 }
-function wall(level,progress){
- const pts=[[82,436],[134,357],[199,292],[303,235],[449,163],[593,120],[756,103],[922,113],[1058,144],[1210,199],[1333,258],[1421,330],[1453,421],[1412,522],[1311,599],[1163,670],[1004,723],[837,762],[686,772],[515,740],[361,701],[238,628],[139,546],[82,436]];
+function wall(level,progress,stage){
+ // Each road crosses the wall at a pair of gateposts. The two new roads stop at the suburban lots.
+ const pts=[[90,401],[99,366],[110,244],[270,106],[440,93],[583,78],[723,90],[770,90],
+  [920,84],[1070,94],[1260,126],[1447,188],[1479,373],[1460,428],[1402,507],[1332,574],
+  [1300,601],[1140,677],[978,736],[797,768],[732,768],[564,740],[403,675],[248,602],
+  [213,571],[129,499],[90,401]];
+ const gates=[1,7,13,20];
+ const spurs=[];
+ if(stage>=2){gates.push(24);spurs.push('M273 550 Q218 595 156 663')}
+ if(stage>=5){gates.push(16);spurs.push('M1256 535 Q1327 579 1374 652')}
  const h=level?17+level*2:10;
- let s='';
+ let s=spurs.map(d=>line(d,'#fff1d3',23)+line(d,'#a6bac9',16)+
+   path(d,'none','stroke="#fff" stroke-width="2" stroke-dasharray="10 7"')).join('');
  for(let i=1;i<pts.length;i++){
   const [x,y]=pts[i-1],[a,b]=pts[i];
   if(!level&&i>progress*(pts.length-1)){
    s+=path('M'+x+' '+y+'L'+a+' '+b,'none','stroke="#ffefb7" stroke-width="6" stroke-dasharray="10 14"');continue;
   }
-  s+=path('M'+x+' '+y+'L'+a+' '+b+'v-'+h+'L'+x+' '+(y-h)+'Z',i%2?'#547b94':'#7498a7')+
-   line('M'+x+' '+(y-h)+'L'+a+' '+(b-h),'#e7f6ee',8)+line('M'+x+' '+(y-7)+'L'+a+' '+(b-7),level>=3?aqua:'#c6e0e5',2)+
-   group('translate('+x+' '+(y-h)+')',path('M-11 -7H11L15 21L0 26L-15 20Z','url(#steel)')+path('M-12 -7L0 -13L12 -7L0 -2Z',white)+line('M0 4V16',gold,4));
+  if(!gates.includes(i)){
+   s+=path('M'+x+' '+y+'L'+a+' '+b+'v-'+h+'L'+x+' '+(y-h)+'Z',i%2?'#547b94':'#7498a7')+
+    line('M'+x+' '+(y-h)+'L'+a+' '+(b-h),'#e7f6ee',8)+line('M'+x+' '+(y-7)+'L'+a+' '+(b-7),level>=3?aqua:'#c6e0e5',2);
+  }else if(i===20){
+   s+=group('translate(765 '+(768-h)+')',path('M-44 20V-21H44V20H26V-5H-26V20Z','url(#steel)')+
+    path('M-51 -21L-41 -30H41L51 -21Z',white)+line('M-34 -13H34',aqua,4),'city-gate');
+  }
+  s+=group('translate('+x+' '+(y-h)+') scale(1 '+h/20+')',path('M-11 -7H11L15 18L0 22L-15 18Z','url(#steel)')+path('M-12 -7L0 -13L12 -7L0 -2Z',white)+line('M0 4V16',gold,4));
  }
- return svg('0 0 1536 1024',s,'boundary');
+ // The western skyline occludes the far wall. The eastern wall arcs behind the metro.
+ const outline='M0 0H156V255H474V0H1536V1024H0Z';
+ return svg('0 0 1536 1024','<defs><clipPath id="skyline"><path d="'+outline+'"/></clipPath></defs><g clip-path="url(#skyline)">'+s+'</g>','boundary');
 }
 function foe(index){
  const tint='url(#'+['moss','skyGem','ember','moss','purple','purple','ember','skyGem','skyGem','ember'][index]+')';
