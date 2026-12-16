@@ -12,7 +12,7 @@ const Crew=(()=>{
  const poly=points=>road('M'+points.map(p=>p.join(' ')).join(' L'));
  const paths=streets.map(poly),pins=new Map(),routes=new WeakMap();
  let visitor;
- const preview='<canvas class="figure" width="200" height="240" aria-hidden="true"></canvas>';
+ const preview='<canvas class="figure" width="250" height="300" aria-hidden="true"></canvas>';
  const status=t=>t.recall?'召回中':({out:'出城中',collect:NF.camps[t.site].job,back:'运送中'})[NF.leg(t,g.at).phase];
  function route(t){
   if(routes.has(t))return routes.get(t);
@@ -74,18 +74,25 @@ const Crew=(()=>{
  }
  function position(pin,i,now){
   const {el,canvas,t,state}=pin;
-  let phase=(now-g.created)*.006+i,pose='walk',left=false,x,y;
+  let pose='walk',dir=1,x,y,way,distance,speed,dx,dy;
+  let actionTime=0;
   if(atlas!==el.classList.contains('traveler'))return;
   if(t){
    const progress=atlas?(now-t.end)/t.duration+1:0;
    const leg=atlas?{phase:progress<.5?'out':'back',p:1-Math.abs(2*progress-1)}:NF.leg(t,now);
-   const way=atlas?trips[t.index]:route(t);
+   way=atlas?trips[t.index]:route(t);
+   distance=way.length*leg.p;
+   speed=atlas?39:way.length/(NF.travel/1000);
    ({x,y}=way.point(leg.p));
-   const next=way.point(leg.p>.99?leg.p-.01:leg.p+.01);
-   left=(next.x<x)!==(leg.p>.99);
-   if(leg.phase==='back')left=!left;
+   const prev=way.point(leg.p-.012),next=way.point(leg.p+.012);
+   dx=next.x-prev.x;dy=next.y-prev.y;
+   dir=(next.x<prev.x?-1:1)*(leg.phase==='back'?-1:1);
    pose=leg.loaded?'carry':leg.phase==='collect'?'collect':'travel';
-   if(pose==='collect'){left=!t.site;phase*=.48}
+   if(pose==='collect'){
+    dir=t.site?1:-1;
+    actionTime=(now-t.end+NF.camps[t.site].duration-NF.travel)/1000;
+   }
+   if(atlas)distance=(now-g.created)*.039;
    if(!atlas&&NF.lv(g,'wall')&&x>924&&x<1020){
     // Pass behind the gatehouse and emerge under its arch.
     el.style.opacity=clamp(Math.abs(x-972)/26-1,0,1);
@@ -94,25 +101,48 @@ const Crew=(()=>{
   }else{
    const p=patrol(i,now,pin.offset);
    pin.place=p;
-   ({x,y}=paths[i].point(p.fraction));
-   left=p.back!==(streets[i][0][0]>streets[i].at(-1)[0]);
-   if(p.stop){pose=state==='waiting'?'wait':state==='running'?'work':'idle';phase*=.5}
+   way=paths[i];distance=way.length*p.fraction;
+   speed=way.length/((15.8+i*.34)*.39);
+   ({x,y}=way.point(p.fraction));
+   const prev=way.point(p.fraction-.012),next=way.point(p.fraction+.012);
+   dx=next.x-prev.x;dy=next.y-prev.y;
+   dir=(p.back?-1:1)*(dx<0?-1:1);
+   if(p.stop)pose=state==='waiting'?'wait':state==='running'?'work':'idle';
    el.style.opacity='';
   }
-  if(reduce)phase=pose==='collect'?1:.65;
-  // Keep the name above the head while crouching.
-  pin.tag.style.bottom=pose==='collect'?'86%':'';
+  const motion=Motion.advance(pin.motion,{now:now-g.created,id:i,pose,dir,distance,speed,dx,dy,route:way,actionTime,still:reduce});
+  pin.motion=motion;
   el.style.transform=`translate3d(${x*scale}px,${y*scale}px,0) translate(-50%,-100%)`;
-  el.dataset.pose=pose;
-  Figure.draw(canvas,g.team[i],pose,phase,left,t?.site);
+  if(el.dataset.pose!==pose)el.dataset.pose=pose;
+  if(pose==='collect'||pin.tag.style.bottom)pin.tag.style.bottom=motion.crouch>.01?(100-21*motion.crouch)+'%':'';
+  Figure.draw(canvas,g.team[i],motion,t?.site);
  }
- let timer;
- function animate(){
+ let timer,portrait;
+ function previewPose(canvas,actor,pose,id,site){
+  const motion=portrait?.id===id&&portrait.pose===pose?portrait.motion:null;
+  portrait={canvas,actor,pose,id,site,motion};
+  animate();
+ }
+ function animate(initial=false){
   clearTimeout(timer);
-  if(asleep||document.hidden||!$('battle').hidden||!ready)return;
+  if(!ready||!$('battle').hidden)return;
+  const suspended=asleep||document.hidden;
+  if(suspended&&!initial)return;
   const now=reduce?g.at:clamp(Date.now(),g.at,g.at+1200);
-  for(const [i,pin] of pins)position(pin,i,now);
-  if(!reduce&&pins.size&&!panel.open)timer=setTimeout(animate,55);
+  if(panel.open){
+   if(!portrait?.canvas.isConnected)return;
+   const {canvas,actor,pose,id,site}=portrait;
+   const seconds=(now-g.created)/1000;
+   const m=Motion.advance(portrait.motion,{now:now-g.created,id,pose,dir:1,distance:seconds*43,
+    speed:43,route:pose,actionTime:seconds,still:reduce});
+   portrait.motion=m;
+   Figure.draw(canvas,actor,m,site);
+  }else{
+   portrait=null;
+   if(!pins.size)return;
+   for(const [i,pin] of pins)position(pin,i,now);
+  }
+  if(!reduce&&!suspended)timer=setTimeout(animate,panel.open?50:33);
  }
  function sync(){
   const active=threads.filter(t=>['running','waiting'].includes(t.state)&&NF.source(t)>=0);
@@ -135,8 +165,8 @@ const Crew=(()=>{
    el.setAttribute('aria-label',NF.providers[i]+' · '+g.team[i].name+' · '+(atlas?'远征中':t?status(t):stateOf(tasks[0])));
   }
   if(!atlas)camps();
-  animate();
+  animate(true);
  }
  function show(i){visitor=i}
- return {sync,animate,origin,status,preview,show};
+ return {sync,animate,origin,status,preview,previewPose,show};
 })();

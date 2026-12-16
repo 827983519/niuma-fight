@@ -6,18 +6,18 @@
 
 这是一个本地运行的 macOS 城市养成游戏。真实工作转化为城市算力和施工加速。平时可以挂机建设，空下来可以沿路探索河谷，唤醒深圳地标挑战异兽。
 
-## 直接下载 · 1.1.0（构建 5）
+## 直接下载 · 1.2.0（构建 6）
 
 | 版本 | 安装方法 |
 | --- | --- |
-| [下载 macOS 通用版 · 20.5 MB](https://raw.githubusercontent.com/827983519/niuma-fight/bf1b16323416e6b97f0374e18290d6487bae6ee0/NIUMA-FIGHT-1.1.0-5-macOS-universal.zip) | 支持 macOS 13 及以上的 Apple 芯片和 Intel Mac。解压后将 `NIUMA FIGHT.app` 拖入「应用程序」，打开即可连接本机 Agent。 |
-| [下载浏览器试玩版 · 18.2 MB](https://raw.githubusercontent.com/827983519/niuma-fight/bf1b16323416e6b97f0374e18290d6487bae6ee0/NIUMA-FIGHT-1.1.0-5-browser-demo.zip) | Windows、macOS 等系统可用。解压整个文件夹，用 Chrome 或 Edge 打开 `index.html`。任务和 Token 均为模拟数据。 |
+| [下载 macOS 通用版 · 20.4 MB](https://raw.githubusercontent.com/827983519/niuma-fight/c9a14da31f35e3c7bbade0e6b1b040ab6164aada/NIUMA-FIGHT-1.2.0-6-macOS-universal.zip) | 支持 macOS 13 及以上的 Apple 芯片和 Intel Mac。解压后将 `NIUMA FIGHT.app` 拖入「应用程序」，打开即可连接本机 Agent。 |
+| [下载浏览器试玩版 · 18.2 MB](https://raw.githubusercontent.com/827983519/niuma-fight/c9a14da31f35e3c7bbade0e6b1b040ab6164aada/NIUMA-FIGHT-1.2.0-6-browser-demo.zip) | Windows、macOS 等系统可用。解压整个文件夹，用 Chrome 或 Edge 打开 `index.html`。任务和 Token 均为模拟数据。 |
 
 Mac 版使用本地签名，未经 Apple 公证。若首次打开时提示无法验证开发者，请先确认下载来源，再参照 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。存档保存在各自的设备上。
 
-[查看 SHA-256 校验值](https://github.com/827983519/niuma-fight/blob/bf1b16323416e6b97f0374e18290d6487bae6ee0/SHA256SUMS) · [查看全部安装包](https://github.com/827983519/niuma-fight/tree/downloads)
+[查看 SHA-256 校验值](https://github.com/827983519/niuma-fight/blob/c9a14da31f35e3c7bbade0e6b1b040ab6164aada/SHA256SUMS) · [查看全部安装包](https://github.com/827983519/niuma-fight/tree/downloads)
 
-![深圳 · Codex 和 Gemini 在城外采集（模拟试玩）](docs/preview.png)
+![深圳 · 将领在城内工作和巡行（模拟试玩）](docs/preview.png)
 
 ## 从源码构建 Mac 应用（可选）
 
@@ -29,6 +29,10 @@ open "../NIUMA FIGHT.app"
 ```
 
 直接打开 [Web/index.html](Web/index.html) 也能试玩，浏览器使用独立存档和明确标注的模拟任务。打开 Mac 应用才能看到本机实况。两者都不需要模型密钥。
+
+## 将领的日常
+
+街上的将领会转身、换步、走到路口停下来。出城时背上背包，采集时屈膝弯腰，回城时双手抱箱。等待确认的将领会举手。将领页和换装页可以近看人物，系统开启「减少动态效果」后保留静态姿势。
 
 ## 派将领出城
 

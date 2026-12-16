@@ -31,15 +31,15 @@ function drawPanel(reset=false){
  const focus=body.contains(document.activeElement)?document.activeElement.dataset.do:null;
  html($('heading'),title);
  html(body,content);
+ $('back').hidden=stack.length<2;
+ if(!panel.open)panel.showModal();
  const preview=body.querySelector('.figure');
  if(preview){
   const who=page==='camp'?NF.atCamp(g,Number(arg))?.who:Number(arg);
   const t=NF.posted(g,who),leg=t&&NF.leg(t,g.at);
   const pose=page==='dress'?'idle':leg?.loaded?'carry':leg?.phase==='collect'?'collect':NF.away(g,who)?'travel':'idle';
-  Figure.draw(preview,page==='dress'?draft:g.team[who],pose,.75,false,t?.site);
+  Crew.previewPose(preview,page==='dress'?draft:g.team[who],pose,who,t?.site);
  }
- $('back').hidden=stack.length<2;
- if(!panel.open)panel.showModal();
  if(!reset&&focus)Array.from(body.querySelectorAll('button')).find(b=>b.dataset.do===focus)?.focus({preventScroll:true});
  body.scrollTop=reset?0:scroll;
 }
@@ -99,7 +99,11 @@ window.startNative=(raw,mini)=>{
   g=NF.fresh();hasSave=false;say('原存档异常，临时试玩不会覆盖它');
  }
  ready=true;
- window.setCompact(mini);wake();save();
+ window.setCompact(mini);
+ // WebKit can report a hidden document during launch. Prepare its first
+ // frame once, even if the next animation is deferred until the window shows.
+ if(asleep||document.hidden){advanceCity();paint()}
+ wake();save();
  if(g.fight||g.report)drawBattle();
 };
 window.receive=data=>{

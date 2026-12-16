@@ -39,7 +39,7 @@ function layout(){
  board.classList.toggle('distant',scale<.46);
  $('lens').querySelector('[data-do="in"]').disabled=zoom>=2.4;
  $('lens').querySelector('[data-do="out"]').disabled=zoom<=.65;
- board.style.setProperty('--human',clamp(98*scale,34,135)+'px');
+ board.style.setProperty('--human',clamp(102*scale,34,142)+'px');
  if(ready)Crew.animate();
 }
 function homeMap(){zoom=1;dx=dy=0;layout()}
@@ -83,7 +83,7 @@ function road(d){
  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
  path.setAttribute('d',d);
  const length=path.getTotalLength();
- return {d,point:f=>path.getPointAtLength(length*clamp(f,0,1))};
+ return {d,length,point:f=>path.getPointAtLength(length*clamp(f,0,1))};
 }
 const tag=(s,style='')=>`<span class="tag ${style}">${s}</span>`;
 function cityLayer(){

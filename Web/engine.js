@@ -346,6 +346,6 @@ function turn(g){
 }
 return {providers,roles,traits,UNIT,MIN,MAX_IDLE,catalog,districts,lifelines,landmarks,skills,stages,journeys,fresh,restore,initialCrew,
  lv,xp,rank,compute,online,source,note,latest,receive,stats,price,job,pending,openPlot,empty,blocked,build,accelCost,accelerate,
- overclock,governor,advice,journey,camps,posted,atCamp,away,supply,gather,leg,recall,advance,begin,burst,turn};
+ overclock,governor,advice,journey,camps,travel,posted,atCamp,away,supply,gather,leg,recall,advance,begin,burst,turn};
 })();
 if(typeof module!=='undefined')module.exports=NF;
